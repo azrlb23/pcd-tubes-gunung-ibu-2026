@@ -8,7 +8,7 @@ Repositori ini memuat alur pengolahan citra penginderaan jauh untuk Tugas Besar 
 |---:|---|---|---|
 | 1 | Mochammad Azriel Albian Putra | 11241045 | Akuisisi & validasi GeoTIFF, *pipeline* pra-pemrosesan dan segmentasi Python |
 | 2 | Nabilah Al Fadiyah | 11241067 | Penyusunan *baseline* 150 titik evaluasi, ekstraksi fitur, dan perhitungan metrik |
-| 3 | Juan Resq Sukardi | - | Dokumentasi metadata *scene*, visualisasi peta tematik, dan penyusunan laporan |
+| 3 | Juan Resq Sukardi | 11231033 | Dokumentasi metadata *scene*, visualisasi peta tematik, dan penyusunan laporan |
 
 ## Latar Belakang dan Pertanyaan Penelitian
 
