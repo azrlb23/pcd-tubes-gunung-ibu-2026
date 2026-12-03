@@ -1,0 +1,26 @@
+[
+  {
+    "peran": "Sebelum Erupsi (Baseline)",
+    "misi": "Sentinel-2A",
+    "id_produk": "S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE",
+    "tanggal_utc": "2026-04-26T01:57:25 UTC",
+    "level": "L2A (Surface Reflectance)",
+    "awan_scene_pct": 2.91,
+    "awan_aoi_pct": 10.02,
+    "kanal": "B02, B03, B04, B08, B11, B12, SCL",
+    "ukuran_piksel": "1517 x 1750 (10 m)",
+    "crs": "EPSG:32652"
+  },
+  {
+    "peran": "Sesudah Erupsi",
+    "misi": "Sentinel-2B",
+    "id_produk": "S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE",
+    "tanggal_utc": "2026-11-25T01:57:11 UTC",
+    "level": "L2A (Surface Reflectance)",
+    "awan_scene_pct": 24.29,
+    "awan_aoi_pct": 33.37,
+    "kanal": "B02, B03, B04, B08, B11, B12, SCL",
+    "ukuran_piksel": "1517 x 1750 (10 m)",
+    "crs": "EPSG:32652"
+  }
+]
