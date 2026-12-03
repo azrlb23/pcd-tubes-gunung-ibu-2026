@@ -1,6 +1,7 @@
 [
   {
-    "peran": "Sebelum Erupsi (Baseline)",
+    "tanggal": "2026-04-26",
+    "peran": "Baseline Awal (Sebelum Erupsi)",
     "misi": "Sentinel-2A",
     "id_produk": "S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE",
     "tanggal_utc": "2026-04-26T01:57:25 UTC",
@@ -12,7 +13,34 @@
     "crs": "EPSG:32652"
   },
   {
-    "peran": "Sesudah Erupsi",
+    "tanggal": "2026-08-02",
+    "peran": "Pertengahan Tahun (Pra-Agustus)",
+    "misi": "Sentinel-2C",
+    "id_produk": "S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE",
+    "tanggal_utc": "2026-08-02T01:57:10 UTC",
+    "level": "L2A (Surface Reflectance)",
+    "awan_scene_pct": 2.91,
+    "awan_aoi_pct": 6.8,
+    "kanal": "B02, B03, B04, B08, B11, B12, SCL",
+    "ukuran_piksel": "1517 x 1750 (10 m)",
+    "crs": "EPSG:32652"
+  },
+  {
+    "tanggal": "2026-10-26",
+    "peran": "Puncak Erupsi Oktober 2026",
+    "misi": "Sentinel-2B",
+    "id_produk": "S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE",
+    "tanggal_utc": "2026-10-26T01:57:09 UTC",
+    "level": "L2A (Surface Reflectance)",
+    "awan_scene_pct": 11.36,
+    "awan_aoi_pct": 30.1,
+    "kanal": "B02, B03, B04, B08, B11, B12, SCL",
+    "ukuran_piksel": "1517 x 1750 (10 m)",
+    "crs": "EPSG:32652"
+  },
+  {
+    "tanggal": "2026-11-25",
+    "peran": "Kondisi Akhir (Pasca-November)",
     "misi": "Sentinel-2B",
     "id_produk": "S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE",
     "tanggal_utc": "2026-11-25T01:57:11 UTC",

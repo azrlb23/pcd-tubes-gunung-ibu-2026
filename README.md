@@ -16,26 +16,28 @@ Sepanjang tahun 2026, aktivitas vulkanik Gunung Ibu berada pada status Level II 
 
 Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 
-1. Berapa hektare (ha) luas area vegetasi di sekitar kawah Gunung Ibu yang mengalami penurunan nilai *Normalized Difference Vegetation Index* (NDVI) antara tanggal 26 April 2026 dan 25 November 2026, serta berapa jumlah bercak (*patch*) terpisah yang terbentuk?
-2. Apakah anomali panas pada kanal B11 dan B12 (SWIR) terdeteksi di kawah aktif, dan berapa luas area serta nilai reflektans maksimumnya pada kedua tanggal tersebut?
+1. Berapa hektare (ha) dinamika luas area vegetasi di sekitar kawah Gunung Ibu yang mengalami penurunan nilai *Normalized Difference Vegetation Index* (NDVI) pada empat tanggal pengamatan (`2026-04-26`, `2026-08-02`, `2026-10-26`, dan `2026-11-25`), serta berapa jumlah bercak (*patch*) terpisah yang terbentuk?
+2. Bagaimana perkembangan anomali panas pada kanal B11 dan B12 (SWIR) di kawah aktif sepanjang keempat tanggal tersebut, termasuk luas area dan nilai reflektans maksimumnya?
 3. Bagaimana karakteristik geometri zona terdampak (luas, keliling, kekompakan, dan eksentrisitas), serta berapa akurasi, presisi, *recall*, dan IoU hasil segmentasi terhadap *baseline* 150 titik referensi?
 
 ## Wilayah Kajian dan Data Citra
 
-Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $15,2 \times 17,5\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem.
+Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $15,2 \times 17,5\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
 
-| Peran | Misi & Level | ID Produk | Waktu Akuisisi (UTC) | Awan Scene / AOI | Kanal |
+| Peran / Fase | Misi & Level | ID Produk | Waktu Akuisisi (UTC) | Awan Scene / AOI | Kanal |
 |---|---|---|---|---|---|
-| Sebelum Erupsi (*Baseline*) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
-| Sesudah Erupsi | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
+| 1. Pra-Erupsi (*Baseline*) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
+| 2. Fase Erupsi Awal | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
+| 3. Puncak Dampak | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
+| 4. Pasca-Erupsi / Pemulihan | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
 
 ## Ringkasan Metodologi dan Hasil Utama
 
-*Pipeline* di dalam [`Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb`](Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb) berjalan dalam empat tahap utama: pembersihan awan dan bayangan berbasis lapisan `SCL` (kelas 0, 3, 8, 9, 10), segmentasi perubahan vegetasi melalui $\Delta\text{NDVI}$ dan ambang otomatis Otsu yang diperhalus memakai morfologi biner (`opening` dan `closing` cakram berjari-jari 2 serta penyaringan area $< 0,25\text{ ha}$), deteksi anomali panas pada kanal `B12` dan `B11`, serta ekstraksi fitur geometri dan evaluasi terhadap 150 titik acuan.
+*Pipeline* di dalam [`Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb`](Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb) berjalan dalam empat tahap utama: pembersihan awan dan bayangan berbasis lapisan `SCL` (kelas 0, 3, 8, 9, 10) dengan area bebas awan bersama empat tanggal seluas **41,47%** AOI (`1.100.808` piksel), segmentasi perubahan vegetasi melalui $\Delta\text{NDVI}$ relatif terhadap *baseline* `2026-04-26` dan ambang otomatis Otsu (`0,2459`) yang diperhalus memakai morfologi biner (`opening` dan `closing` cakram berjari-jari 2 serta penyaringan area $< 0,25\text{ ha}$), deteksi anomali panas pada kanal `B12` dan `B11`, serta ekstraksi fitur geometri dan evaluasi terhadap 150 titik acuan.
 
-1. **Kerusakan Vegetasi ($\Delta\text{NDVI}$ + Morfologi):** Rata-rata NDVI di area bebas awan turun dari **0,8054** (26 April 2026) menjadi **0,7454** (25 November 2026), dengan ambang Otsu **0,2459**. Setelah pembersihan morfologi, terukur total luas area terdampak sebesar **699,16 ha** (69.940 piksel) yang terpecah menjadi **313 bercak**. Dua bercak utama di lereng kawah memiliki luas **197,53 ha** (kekompakan 0,070; eksentrisitas 0,800) dan **120,29 ha** (kekompakan 0,090; eksentrisitas 0,826).
-2. **Anomali Panas SWIR (`B11` dan `B12`):** Anomali termal kawah aktif terdeteksi konsisten pada kedua periode. Pada 26 April 2026 tercatat **126 piksel (1,26 ha)** dengan reflektans maksimum `B12 = 1,5085` dan rasio `B12/B11 = 7,013` di koordinat `(684, 901)`. Pada 25 November 2026 tercatat **67 piksel (0,67 ha)** dengan `B12 = 1,3278` dan rasio `4,644` di koordinat `(681, 927)`, karena sebagian kawah tertutup asap letusan dan awan tipis.
-3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 57`, `FP = 0`, `TN = 75`, `FN = 18`, dengan **Accuracy 88,00%**, **Precision 100,00%**, **Recall 76,00%**, **F1-Score 86,36%**, dan **IoU 76,00%**. Area bebas awan bersama pada kedua tanggal mencakup **60,69%** wilayah AOI (1.611.174 piksel).
+1. **Dinamika Kerusakan Vegetasi ($\Delta\text{NDVI}$ + Morfologi):** Rata-rata NDVI di area bebas awan bersama turun dari **0,7952** (`2026-04-26`) menjadi **0,7321** (`2026-08-02`) dengan luas rusak bersih **4.320,54 ha** (198 bercak), mencapai puncaknya pada `2026-10-26` dengan NDVI rata-rata **0,5632** dan luas rusak bersih **6.429,35 ha** (495 bercak), lalu berangsur pulih menjadi **0,7434** dengan luas rusak bersih **699,16 ha** (313 bercak) pada `2026-11-25`. Pada kondisi akhir `2026-11-25`, dua bercak utama di lereng kawah memiliki luas **197,53 ha** (keliling 18.880,8 m; kekompakan 0,070; eksentrisitas 0,800) dan **120,29 ha** (keliling 12.981,7 m; kekompakan 0,090; eksentrisitas 0,826).
+2. **Anomali Panas SWIR (`B11` dan `B12`):** Anomali termal kawah aktif terdeteksi konsisten pada seluruh periode pengamatan. Pada `2026-04-26` tercatat **126 piksel (1,26 ha)** dengan `B12 = 1,5085` dan rasio `B12/B11 = 7,013` di `(684, 901)`. Pada `2026-08-02` tercatat **20 piksel (0,20 ha)** dengan `B12 = 0,7311` (`B12/B11 = 4,327`) di `(683, 911)`. Puncak sinyal termal muncul pada `2026-10-26` seluas **140 piksel (1,40 ha)** dengan `B12 = 1,4597` dan rasio `8,266` di `(726, 905)`, lalu mereda menjadi **67 piksel (0,67 ha)** dengan `B12 = 1,3278` (`B12/B11 = 4,644`) di `(681, 927)` pada `2026-11-25`.
+3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 57`, `FP = 0`, `TN = 75`, `FN = 18`, dengan **Accuracy 88,00%**, **Precision 100,00%**, **Recall 76,00%**, **F1-Score 86,36%**, dan **IoU 76,00%**.
 
 ### Visualisasi Hasil
 
@@ -54,16 +56,19 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 ├── aoi_gunung_ibu.geojson                       # Batas poligon wilayah kajian (AOI)
 ├── Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb      # Notebook pipeline utama (sudah dieksekusi penuh)
 ├── dataset/
-│   ├── metadata_scene.json                      # Tabel metadata lengkap kedua scene Sentinel-2
+│   ├── metadata_scene.json                      # Tabel metadata lengkap keempat scene Sentinel-2
 │   ├── 2026-04-26/                              # Kanal GeoTIFF mentah (B02, B03, B04, B08, B11, B12, SCL)
+│   ├── 2026-08-02/                              # Kanal GeoTIFF mentah (B02, B03, B04, B08, B11, B12, SCL)
+│   ├── 2026-10-26/                              # Kanal GeoTIFF mentah (B02, B03, B04, B08, B11, B12, SCL)
 │   └── 2026-11-25/                              # Kanal GeoTIFF mentah (B02, B03, B04, B08, B11, B12, SCL)
 ├── hasil/
-│   ├── 01_perbandingan_rgb_swir.png             # Visualisasi RGB & SWIR sebelum-sesudah
-│   ├── 02_segmentasi_ndvi.png                   # Peta NDVI, ΔNDVI, dan masker bersih
-│   ├── 03_anomali_panas_swir.png                # Zoom kawah 2x2 km & intensitas B12
+│   ├── 01_perbandingan_rgb_swir.png             # Visualisasi RGB & SWIR keempat tanggal
+│   ├── 02_segmentasi_ndvi.png                   # Peta NDVI, tren ΔNDVI, dan masker bersih
+│   ├── 03_anomali_panas_swir.png                # Zoom kawah 2x2 km & tren anomali B12
 │   ├── 04_evaluasi_baseline.png                 # Confusion matrix & sebaran titik acuan
 │   ├── baseline_150_titik.csv                   # Koordinat dan nilai spektral 150 titik evaluasi
-│   └── fitur_bercak_kerusakan.csv               # Tabel fitur geometri 313 bercak terdampak
+│   ├── fitur_bercak_kerusakan.csv               # Tabel fitur geometri 313 bercak terdampak
+│   └── ringkasan_4_tanggal.csv                  # Ringkasan metrik NDVI, kerusakan, dan SWIR 4 tanggal
 ├── requirements.txt                             # Daftar pustaka Python yang diperlukan
 └── README.md
 ```
@@ -78,6 +83,6 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 
 ## Rujukan
 
-* European Space Agency (ESA) (2026) *Copernicus Sentinel-2 L2A Surface Reflectance Data (2026-04-26 & 2026-11-25)*. Contains modified Copernicus Sentinel data 2026. Tersedia di: Copernicus Data Space Ecosystem (`https://browser.dataspace.copernicus.eu/`).
+* European Space Agency (ESA) (2026) *Copernicus Sentinel-2 L2A Surface Reflectance Data (2026-04-26, 2026-08-02, 2026-10-26, & 2026-11-25)*. Contains modified Copernicus Sentinel data 2026. Tersedia di: Copernicus Data Space Ecosystem (`https://browser.dataspace.copernicus.eu/`).
 * Gonzalez, R.C. dan Woods, R.E. (2018) *Digital Image Processing*, edisi ke-4. New York: Pearson.
 * Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) (2026) *Laporan Aktivitas Gunung Api Ibu, Halmahera Barat, Maluku Utara*. MAGMA Indonesia, Badan Geologi Kementerian ESDM.
