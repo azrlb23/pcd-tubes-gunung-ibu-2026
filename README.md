@@ -85,4 +85,8 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 
 * European Space Agency (ESA) (2026) *Copernicus Sentinel-2 L2A Surface Reflectance Data (2026-04-26, 2026-08-02, 2026-10-26, & 2026-11-25)*. Contains modified Copernicus Sentinel data 2026. Tersedia di: Copernicus Data Space Ecosystem (`https://browser.dataspace.copernicus.eu/`).
 * Gonzalez, R.C. dan Woods, R.E. (2018) *Digital Image Processing*, edisi ke-4. New York: Pearson.
+* Main-Knorn, M., Pflug, B., Louis, J., Debaecker, V., Müller-Wilm, U. dan Gascón, F. (2017) 'Sen2Cor for Sentinel-2', *Image and Signal Processing for Remote Sensing XXIII*, Proceedings of SPIE, Vol. 10427, doi: 10.1117/12.2278218.
+* Marchese, F., Genzano, N., Neri, M., Falconieri, A., Mazzeo, G. dan Pergola, N. (2019) 'A Multi-Channel Algorithm for Mapping Volcanic Thermal Anomalies by Means of Sentinel-2 MSI and Landsat-8 OLI Data', *Remote Sensing*, 11(23), 2876, doi: 10.3390/rs11232876.
+* Otsu, N. (1979) 'A Threshold Selection Method from Gray-Level Histograms', *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), hlm. 62–66, doi: 10.1109/TSMC.1979.4310076.
 * Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) (2026) *Laporan Aktivitas Gunung Api Ibu, Halmahera Barat, Maluku Utara*. MAGMA Indonesia, Badan Geologi Kementerian ESDM.
+* Tucker, C.J. (1979) 'Red and Photographic Infrared Linear Combinations for Monitoring Vegetation', *Remote Sensing of Environment*, 8(2), hlm. 127–150, doi: 10.1016/0034-4257(79)90013-0.
