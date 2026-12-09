@@ -37,7 +37,7 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 
 1. **Dinamika Kerusakan Vegetasi ($\Delta\text{NDVI}$ + Morfologi):** Rata-rata NDVI di area bebas awan bersama turun dari **0,7952** (`2026-04-26`) menjadi **0,7321** (`2026-08-02`) dengan luas rusak bersih **4.320,54 ha** (198 bercak), mencapai puncaknya pada `2026-10-26` dengan NDVI rata-rata **0,5632** dan luas rusak bersih **6.429,35 ha** (495 bercak), lalu berangsur pulih menjadi **0,7434** dengan luas rusak bersih **699,16 ha** (313 bercak) pada `2026-11-25`. Pada kondisi akhir `2026-11-25`, dua bercak utama di lereng kawah memiliki luas **197,53 ha** (keliling 18.880,8 m; kekompakan 0,070; eksentrisitas 0,800) dan **120,29 ha** (keliling 12.981,7 m; kekompakan 0,090; eksentrisitas 0,826).
 2. **Anomali Panas SWIR (`B11` dan `B12`):** Anomali termal kawah aktif terdeteksi konsisten pada seluruh periode pengamatan. Pada `2026-04-26` tercatat **126 piksel (1,26 ha)** dengan `B12 = 1,5085` dan rasio `B12/B11 = 7,013` di `(684, 901)`. Pada `2026-08-02` tercatat **20 piksel (0,20 ha)** dengan `B12 = 0,7311` (`B12/B11 = 4,327`) di `(683, 911)`. Puncak sinyal termal muncul pada `2026-10-26` seluas **140 piksel (1,40 ha)** dengan `B12 = 1,4597` dan rasio `8,266` di `(726, 905)`, lalu mereda menjadi **67 piksel (0,67 ha)** dengan `B12 = 1,3278` (`B12/B11 = 4,644`) di `(681, 927)` pada `2026-11-25`.
-3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 57`, `FP = 0`, `TN = 75`, `FN = 18`, dengan **Accuracy 88,00%**, **Precision 100,00%**, **Recall 76,00%**, **F1-Score 86,36%**, dan **IoU 76,00%**.
+3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 57`, `FP = 0`, `TN = 75`, `FN = 18`, dengan **Accuracy 88,00%**, **Precision 100,00%**, **Recall 76,00%**, **F1-Score 86,36%**, dan **IoU 76,00%**. Sebagai pembanding opsional *Machine Learning* (5-Fold Stratified CV pada 12 fitur reflektans pra & pasca-erupsi), **Random Forest** (Breiman, 2001) dan **SVM RBF** (Cortes & Vapnik, 1995) sama-sama mencapai **Accuracy 99,33%**, **Precision 98,68%**, **Recall 100,00%**, dan **F1-Score 99,34%** (`CM = [[74, 1], [0, 75]]`).
 
 ### Visualisasi Hasil
 
@@ -83,6 +83,8 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 
 ## Rujukan
 
+* Breiman, L. (2001) 'Random Forests', *Machine Learning*, 45(1), hlm. 5–32, doi: 10.1023/A:1010933404324.
+* Cortes, C. dan Vapnik, V. (1995) 'Support-Vector Networks', *Machine Learning*, 20(3), hlm. 273–297, doi: 10.1007/BF00994018.
 * European Space Agency (ESA) (2026) *Copernicus Sentinel-2 L2A Surface Reflectance Data (2026-04-26, 2026-08-02, 2026-10-26, & 2026-11-25)*. Contains modified Copernicus Sentinel data 2026. Tersedia di: Copernicus Data Space Ecosystem (`https://browser.dataspace.copernicus.eu/`).
 * Gonzalez, R.C. dan Woods, R.E. (2018) *Digital Image Processing*, edisi ke-4. New York: Pearson.
 * Main-Knorn, M., Pflug, B., Louis, J., Debaecker, V., Müller-Wilm, U. dan Gascón, F. (2017) 'Sen2Cor for Sentinel-2', *Image and Signal Processing for Remote Sensing XXIII*, Proceedings of SPIE, Vol. 10427, doi: 10.1117/12.2278218.
