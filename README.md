@@ -92,3 +92,29 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 * Otsu, N. (1979) 'A Threshold Selection Method from Gray-Level Histograms', *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), hlm. 62–66, doi: 10.1109/TSMC.1979.4310076.
 * Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) (2026) *Laporan Aktivitas Gunung Api Ibu, Halmahera Barat, Maluku Utara*. MAGMA Indonesia, Badan Geologi Kementerian ESDM.
 * Tucker, C.J. (1979) 'Red and Photographic Infrared Linear Combinations for Monitoring Vegetation', *Remote Sensing of Environment*, 8(2), hlm. 127–150, doi: 10.1016/0034-4257(79)90013-0.
+
+## Evaluasi Baseline 150 Titik & Ekstraksi Fitur Geometri
+
+### 1. Ekstraksi Fitur Geometri (Connected Components)
+Pelabelan komponen terhubung (*connected components*) dilakukan pada masker kerusakan vegetasi bersih kondisi akhir (**2026-11-25** relatif terhadap *baseline* **2026-04-26**) untuk mengekstrak atribut fisik dan geometri setiap bercak (*patch*):
+* **Total Kerusakan Persisten:** `699,16 ha` yang terbagi menjadi `313 bercak` terpisah (setelah operasi morfologi *opening/closing* radius 2 piksel dan penyaringan area `< 0,25 ha`).
+* **Dominasi Bercak Utama:** Dua bercak terbesar di lereng sekitar kawah menyumbang `317,82 ha` (hampir separuh total kerusakan akhir), yaitu:
+  * **Bercak 1:** Luas `197,53 ha` | Keliling `18.880,8 m` | Kekompakan `0,070` | Eksentrisitas `0,800` | Rerata ΔNDVI `0,3883`
+  * **Bercak 2:** Luas `120,29 ha` | Keliling `12.981,7 m` | Kekompakan `0,090` | Eksentrisitas `0,826` | Rerata ΔNDVI `0,3720`
+* **Interpretasi Bentuk:** Nilai kekompakan yang rendah (`0,070` dan `0,090`) disertai eksentrisitas tinggi (`0,800` dan `0,826`) menunjukkan sebaran abu vulkanik dan material letusan membentuk pola memanjang serta tidak beraturan mengikuti kontur lereng dan arah tiupan angin.
+
+### 2. Validasi Kuantitatif (Baseline 150 Titik)
+Evaluasi masker segmentasi akhir (Otsu `0,2459` + pembersihan morfologi) dilakukan terhadap **150 titik acuan terstratifikasi** yang dilabeli secara manual melalui interpretasi visual dan spektral citra Sentinel-2 L2A (terdiri dari **75 titik kerusakan vegetasi kuat** dan **75 titik vegetasi stabil**). Survei lapangan langsung tidak dilakukan karena area puncak berada di dalam radius kawasan rawan bencana PVMBG.
+
+| Metrik Evaluasi | Segmentasi Otsu + Morfologi | Pembanding ML (Random Forest & SVM RBF) |
+| :--- | :---: | :---: |
+| **Confusion Matrix** | `TP=57, FP=0, TN=75, FN=18` | `[[74, 1], [0, 75]]` |
+| **Accuracy** | `88,00%` | `99,33%` |
+| **Precision** | `100,00%` | `98,68%` |
+| **Recall** | `76,00%` | `100,00%` |
+| **F1-Score** | `86,36%` | `99,34%` |
+| **IoU** | `76,00%` | — |
+
+### 3. Analisis Galat & Pembanding Machine Learning
+* **Analisis Segmentasi Otsu + Morfologi:** Nilai *Precision* `100,00%` (`FP = 0`) membuktikan bahwa operasi morfologi efektif mencegah hutan sehat terdeteksi sebagai area rusak. Sebanyak `18` titik *False Negative* (`FN`) berasal dari area kerusakan berukuran kecil atau tipis (`< 0,25 ha`) yang ikut terhapus saat proses *opening* dan penyaringan luas minimum.
+* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menunjukkan model **Random Forest** dan **SVM RBF** sama-sama mencapai *Accuracy* `99,33%` dan *F1-Score* `99,34%`.
