@@ -24,12 +24,18 @@ Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 
 Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $15,2 \times 17,5\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
 
+### Tabel Metadata Scene
+
+Label fase berikut mengikuti [`dataset/metadata_scene.json`](dataset/metadata_scene.json), sumber metadata resmi yang juga dipakai dan dicetak langsung oleh Bagian 0 notebook.
+
 | Peran / Fase | Misi & Level | ID Produk | Waktu Akuisisi (UTC) | Awan Scene / AOI | Kanal |
 |---|---|---|---|---|---|
-| 1. Pra-Erupsi (*Baseline*) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
-| 2. Fase Erupsi Awal | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
-| 3. Puncak Dampak | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
-| 4. Pasca-Erupsi / Pemulihan | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
+| 1. Baseline Awal (Sebelum Erupsi) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
+| 2. Pertengahan Tahun (Pra-Agustus) | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
+| 3. Puncak Erupsi Oktober 2026 | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
+| 4. Kondisi Akhir (Pasca-November) | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
+
+Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \times 1750$ piksel pada 10 m/piksel, proyeksi `EPSG:32652` (WGS 84 UTM Zone 52N).
 
 ## Ringkasan Metodologi dan Hasil Utama
 
