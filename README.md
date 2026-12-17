@@ -7,12 +7,12 @@ Repositori ini memuat alur pengolahan citra penginderaan jauh untuk Tugas Besar 
 | No | Nama | NIM | Peran |
 |---:|---|---|---|
 | 1 | Mochammad Azriel Albian Putra | 11241045 | Akuisisi & validasi GeoTIFF, *pipeline* pra-pemrosesan dan segmentasi Python |
-| 2 | Nabilah Al Fadiyah | 11241067 | Penyusunan *baseline* 150 titik evaluasi, ekstraksi fitur, dan perhitungan metrik |
+| 2 | Nabilah Al Fadiyah | 11241067 | Ekstraksi fitur, perhitungan metrik, dan pelabelan visual 150 titik (belum dikerjakan; titik saat ini otomatis) |
 | 3 | Juan Resq Sukardi | 11231033 | Dokumentasi metadata *scene*, visualisasi peta tematik, dan penyusunan laporan |
 
 ## Latar Belakang dan Pertanyaan Penelitian
 
-Sepanjang tahun 2026, aktivitas vulkanik Gunung Ibu berada pada status Level II (Waspada) dengan rangkaian letusan yang berlanjut hingga Oktober dan November 2026. Material abu vulkanik serta lontaran piroklastik merusak vegetasi di lereng kawah, sementara material bersuhu tinggi memunculkan anomali termal pada kanal inframerah gelombang pendek (*Short-Wave Infrared*, SWIR). Karena kawasan puncak berada dalam zona bahaya PVMBG dengan akses lapangan terbatas, pemantauan kuantitatif dilakukan memakai data citra satelit terbuka.
+Sepanjang tahun 2026, aktivitas vulkanik Gunung Ibu berada pada status Level II (Waspada) dengan rangkaian letusan yang berlanjut hingga Oktober dan November 2026. Material abu vulkanik serta lontaran piroklastik berpotensi merusak vegetasi di lereng kawah, sementara material bersuhu tinggi memunculkan anomali termal pada kanal inframerah gelombang pendek (*Short-Wave Infrared*, SWIR). Karena kawasan puncak berada dalam zona bahaya PVMBG dengan akses lapangan terbatas, pemantauan kuantitatif dilakukan memakai data citra satelit terbuka.
 
 Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 
@@ -22,7 +22,7 @@ Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 
 ## Wilayah Kajian dan Data Citra
 
-Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $15,2 \times 17,5\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
+Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $17,5 \times 15,2\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
 
 ### Tabel Metadata Scene
 
@@ -30,7 +30,7 @@ Label fase berikut mengikuti [`dataset/metadata_scene.json`](dataset/metadata_sc
 
 | Peran / Fase | Misi & Level | ID Produk | Waktu Akuisisi (UTC) | Awan Scene / AOI | Kanal |
 |---|---|---|---|---|---|
-| 1. Baseline Awal (Sebelum Erupsi) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
+| 1. Baseline Awal (Acuan April, gunung sudah aktif) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
 | 2. Pertengahan Tahun (Pra-Agustus) | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
 | 3. Puncak Erupsi Oktober 2026 | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
 | 4. Kondisi Akhir (Pasca-November) | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
@@ -39,11 +39,19 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
 
 ## Ringkasan Metodologi dan Hasil Utama
 
-*Pipeline* di dalam [`Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb`](Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb) berjalan dalam empat tahap utama: pembersihan awan dan bayangan berbasis lapisan `SCL` (kelas 0, 3, 8, 9, 10) dengan luas tiap tanggal dihitung pada piksel yang bebas awan di tanggal tersebut dan di *baseline* (60,69% sampai 84,32% AOI), segmentasi perubahan vegetasi melalui $\Delta\text{NDVI}$ relatif terhadap *baseline* `2026-04-26` dan ambang otomatis Otsu (`0,2459`) yang diperhalus memakai morfologi biner (`opening` dan `closing` cakram berjari-jari 2 serta penyaringan area $< 0,25\text{ ha}$), deteksi anomali panas pada kanal `B12` dan `B11`, serta ekstraksi fitur geometri dan evaluasi terhadap 150 titik acuan.
+*Pipeline* di dalam [`Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb`](Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb) berjalan mengikuti tujuh tahap (lihat tabel di bawah). Intinya: pembersihan awan dan bayangan berbasis lapisan `SCL` (kelas 0, 3, 8, 9, 10) dengan luas tiap tanggal dihitung pada piksel yang bebas awan di tanggal tersebut dan di *baseline* (46,85% sampai 76,01% AOI, masker awan diperlebar 100 m), segmentasi perubahan vegetasi melalui $\Delta\text{NDVI}$ relatif terhadap *baseline* `2026-04-26` dan ambang otomatis Otsu (`0,2397`) yang diperhalus memakai morfologi biner (`opening` dan `closing` cakram berjari-jari 2 serta penyaringan area $< 0,25\text{ ha}$), deteksi anomali panas pada kanal `B12` dan `B11`, serta ekstraksi fitur geometri dan evaluasi terhadap 150 titik acuan.
 
-1. **Dinamika Kerusakan Vegetasi ($\Delta\text{NDVI}$ + Morfologi):** Rata-rata NDVI piksel bebas awan turun dari **0,7952** (`2026-04-26`) menjadi **0,7321** (`2026-08-02`) dengan luas rusak bersih **4.320,54 ha** (198 bercak), mencapai puncaknya pada `2026-10-26` dengan NDVI rata-rata **0,5632** dan luas rusak bersih **6.429,35 ha** (495 bercak), lalu berangsur pulih menjadi **0,7434** dengan luas rusak bersih **699,16 ha** (313 bercak) pada `2026-11-25`. Pada kondisi akhir `2026-11-25`, dua bercak utama (sekitar 9 km timur laut dan 3 km timur kawah) memiliki luas **197,53 ha** (keliling 18.880,8 m; kekompakan 0,070; eksentrisitas 0,800) dan **120,29 ha** (keliling 12.981,7 m; kekompakan 0,090; eksentrisitas 0,826).
-2. **Anomali Panas SWIR (`B11` dan `B12`):** Anomali termal kawah aktif terdeteksi konsisten pada seluruh periode pengamatan. Pada `2026-04-26` tercatat **126 piksel (1,26 ha)** dengan `B12 = 1,5085` dan rasio `B12/B11 = 7,013` di `(684, 901)`. Pada `2026-08-02` tercatat **20 piksel (0,20 ha)** dengan `B12 = 0,7311` (`B12/B11 = 4,327`) di `(683, 911)`. Puncak sinyal termal muncul pada `2026-10-26` seluas **140 piksel (1,40 ha)** dengan `B12 = 1,4597` dan rasio `8,266` di `(726, 905)`, lalu mereda menjadi **67 piksel (0,67 ha)** dengan `B12 = 1,3278` (`B12/B11 = 4,644`) di `(681, 927)` pada `2026-11-25`.
-3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 57`, `FP = 0`, `TN = 75`, `FN = 18`, dengan **Accuracy 88,00%**, **Precision 100,00%**, **Recall 76,00%**, **F1-Score 86,36%**, dan **IoU 76,00%**. Sebagai pembanding opsional *Machine Learning* (5-Fold Stratified CV pada 12 fitur reflektans pra & pasca-erupsi), **Random Forest** (Breiman, 2001) dan **SVM RBF** (Cortes & Vapnik, 1995) sama-sama mencapai **Accuracy 99,33%**, **Precision 98,68%**, **Recall 100,00%**, dan **F1-Score 99,34%** (`CM = [[74, 1], [0, 75]]`).
+1. **Dinamika Kerusakan Vegetasi ($\Delta\text{NDVI}$ + Morfologi):** Rata-rata NDVI piksel bebas awan berturut-turut **0,8003**, **0,7380**, **0,5785**, dan **0,7537**. Luas terdampak **3.944,37 ha** (142 bercak) pada `2026-08-02`, **5.003,94 ha** (444 bercak) pada `2026-10-26`, dan **405,39 ha** (197 bercak) pada `2026-11-25`. Angka Oktober adalah yang terbesar di antara empat citra, bukan bukti puncak erupsi. Dua bercak terbesar pada `2026-11-25` berluas **127,52 ha** (sekitar 9 km timur laut kawah, tertutup kabut tipis sehingga kemungkinan bukan kerusakan) dan **64,99 ha** (sekitar 3 km timur-tenggara, di tepi awan).
+2. **Anomali Panas SWIR (`B11` dan `B12`):** Dihitung dalam radius 1 km dari kawah dan terdeteksi pada keempat tanggal:
+
+| Tanggal | Piksel (ha) | Maks B11 | Maks B12 | Maks B12/B11 |
+|---|---|---|---|---|
+| `2026-04-26` | 126 (1,26) | 0,5262 | 1,5085 | 7,013 |
+| `2026-08-02` | 20 (0,20) | 0,1853 | 0,7311 | 4,327 |
+| `2026-10-26` | 116 (1,16) | 0,2397 | 1,4597 | 8,266 |
+| `2026-11-25` | 60 (0,60) | 0,3162 | 1,3278 | 4,644 |
+
+3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 62`, `FP = 0`, `TN = 75`, `FN = 13`, dengan **Accuracy 91,33%**, **Precision 100,00%**, **Recall 82,67%**, **F1-Score 90,51%**, dan **IoU 82,67%**. Sebagai pembanding opsional *Machine Learning* (5-Fold Stratified CV pada 12 fitur reflektans pra & pasca-erupsi), **Random Forest** (Breiman, 2001) dan **SVM RBF** (Cortes & Vapnik, 1995) mencapai **Accuracy 100,00%** dan **99,33%** (keduanya sirkular karena label dibuat dari kanal yang menjadi fitur).
 
 ### Visualisasi Hasil
 
@@ -70,18 +78,25 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
 ├── hasil/
 │   ├── 01_perbandingan_rgb_swir.png             # Visualisasi RGB & SWIR keempat tanggal
 │   ├── 02_segmentasi_ndvi.png                   # Peta NDVI, tren ΔNDVI, dan masker bersih
-│   ├── 03_anomali_panas_swir.png                # Zoom kawah 2x2 km & tren anomali B12
+│   ├── 03_anomali_panas_swir.png                # Zoom kawah 2x2 km & kanal B12
 │   ├── 04_evaluasi_baseline.png                 # Confusion matrix & sebaran titik acuan
+│   ├── 05–07_*.png                              # Histogram kanal, NDVI, tutupan awan
+│   ├── 08_prapemrosesan_sebelum_sesudah.png
+│   ├── 09_perbandingan_segmentasi.png
+│   ├── 10_peta_hasil.png
+│   ├── statistik_kanal.csv
+│   ├── sensitivitas_parameter.csv
+│   ├── fitur_tekstur_kontur.csv
 │   ├── baseline_150_titik.csv                   # Koordinat dan nilai spektral 150 titik evaluasi
-│   ├── fitur_bercak_kerusakan.csv               # Tabel fitur geometri 313 bercak terdampak
-│   └── ringkasan_4_tanggal.csv                  # Ringkasan metrik NDVI, kerusakan, dan SWIR 4 tanggal
+│   ├── fitur_bercak_kerusakan.csv               # Tabel fitur geometri 197 bercak terdampak
+│   └── ringkasan_4_tanggal.csv                  # Ringkasan metrik NDVI, kerusakan, 4 tanggal
 ├── requirements.txt                             # Daftar pustaka Python yang diperlukan
 └── README.md
 ```
 
 ## Cara Menjalankan Ulang
 
-1. Siapkan lingkungan Python 3.10+ lalu pasang seluruh dependensi:
+1. Siapkan lingkungan Python 3.12 lalu pasang seluruh dependensi:
    ```bash
    pip install -r requirements.txt
    ```
@@ -103,24 +118,38 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
 
 ### 1. Ekstraksi Fitur Geometri (Connected Components)
 Pelabelan komponen terhubung (*connected components*) dilakukan pada masker kerusakan vegetasi bersih kondisi akhir (**2026-11-25** relatif terhadap *baseline* **2026-04-26**) untuk mengekstrak atribut fisik dan geometri setiap bercak (*patch*):
-* **Total Kerusakan Persisten:** `699,16 ha` yang terbagi menjadi `313 bercak` terpisah (setelah operasi morfologi *opening/closing* radius 2 piksel dan penyaringan area `< 0,25 ha`).
-* **Dominasi Bercak Utama:** Dua bercak terbesar (sekitar 9 km timur laut dan 3 km timur kawah) menyumbang `317,82 ha` (hampir separuh total kerusakan akhir), yaitu:
-  * **Bercak 1:** Luas `197,53 ha` | Keliling `18.880,8 m` | Kekompakan `0,070` | Eksentrisitas `0,800` | Rerata ΔNDVI `0,3883`
-  * **Bercak 2:** Luas `120,29 ha` | Keliling `12.981,7 m` | Kekompakan `0,090` | Eksentrisitas `0,826` | Rerata ΔNDVI `0,3720`
-* **Interpretasi Bentuk:** Nilai kekompakan yang rendah (`0,070` dan `0,090`) disertai eksentrisitas tinggi (`0,800` dan `0,826`) menunjukkan kedua bercak memanjang dan tidak kompak. Bentuk saja tidak membuktikan penyebabnya.
+* **Total Kerusakan Persisten:** `405,39 ha` yang terbagi menjadi `197 bercak` terpisah (setelah operasi morfologi *opening/closing* radius 2 piksel dan penyaringan area `< 0,25 ha`).
+* **Dua Bercak Terbesar:**
+  * **Bercak 1:** `127,52 ha` | Keliling `11.261,2 m` | Kekompakan `0,126` | Eksentrisitas `0,911` | Rerata ΔNDVI `0,3441` (tertutup kabut tipis)
+  * **Bercak 2:** `64,99 ha` | Keliling `4.821,4 m` | Kekompakan `0,351` | Eksentrisitas `0,902` | Rerata ΔNDVI `0,3581` (di tepi awan)
+* **Catatan:** Bentuk bercak tidak membuktikan penyebabnya.
 
 ### 2. Validasi Kuantitatif (Baseline 150 Titik)
-Evaluasi masker segmentasi akhir (Otsu `0,2459` + pembersihan morfologi) dilakukan terhadap **150 titik acuan terstratifikasi** yang dilabeli otomatis dengan aturan ambang NDVI pada citra Sentinel-2 L2A (terdiri dari **75 titik kerusakan vegetasi kuat** dan **75 titik vegetasi stabil**). Survei lapangan langsung tidak dilakukan karena area puncak berada di dalam radius kawasan rawan bencana PVMBG.
+Evaluasi masker segmentasi akhir (Otsu `0,2397` + pembersihan morfologi) dilakukan terhadap **150 titik acuan terstratifikasi** yang dilabeli otomatis dengan aturan ambang NDVI pada citra Sentinel-2 L2A (terdiri dari **75 titik kerusakan vegetasi kuat** dan **75 titik vegetasi stabil**). Survei lapangan langsung tidak dilakukan karena area puncak berada di dalam radius kawasan rawan bencana PVMBG.
 
 | Metrik Evaluasi | Segmentasi Otsu + Morfologi | Pembanding ML (Random Forest & SVM RBF) |
 | :--- | :---: | :---: |
-| **Confusion Matrix** | `TP=57, FP=0, TN=75, FN=18` | `[[74, 1], [0, 75]]` |
-| **Accuracy** | `88,00%` | `99,33%` |
-| **Precision** | `100,00%` | `98,68%` |
-| **Recall** | `76,00%` | `100,00%` |
-| **F1-Score** | `86,36%` | `99,34%` |
-| **IoU** | `76,00%` | — |
+| **Confusion Matrix** | `TP=62, FP=0, TN=75, FN=13` | RF `[[75, 0], [0, 75]]`; SVM `[[74, 1], [0, 75]]` |
+| **Accuracy** | `91,33%` | RF `100,00%`; SVM `99,33%` |
+| **Precision** | `100,00%` | RF `100,00%`; SVM `98,68%` |
+| **Recall** | `82,67%` | `100,00%` |
+| **F1-Score** | `90,51%` | RF `100,00%`; SVM `99,34%` |
+| **IoU** | `82,67%` | — |
 
 ### 3. Analisis Galat & Pembanding Machine Learning
-* **Analisis Segmentasi Otsu + Morfologi:** Evaluasi ini bersifat sirkular karena label acuan dibuat dari NDVI yang sama dengan yang dipakai segmentasi, sehingga *Precision* `100,00%` (`FP = 0`) tidak membuktikan efektivitas morfologi maupun ketepatan di lapangan. Sebanyak `18` titik *False Negative* (`FN`) lolos ambang ΔNDVI tetapi hilang pada tahap *opening*, *closing*, dan penyaringan luas minimum.
-* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menunjukkan model **Random Forest** dan **SVM RBF** sama-sama mencapai *Accuracy* `99,33%` dan *F1-Score* `99,34%`.
+* **Analisis Segmentasi Otsu + Morfologi:** Evaluasi ini bersifat sirkular karena label acuan dibuat dari NDVI yang sama dengan yang dipakai segmentasi, sehingga *Precision* `100,00%` (`FP = 0`) tidak membuktikan efektivitas morfologi maupun ketepatan di lapangan. Sebanyak `13` titik *False Negative* (`FN`) lolos ambang ΔNDVI tetapi hilang pada tahap *opening*, *closing*, dan penyaringan luas minimum.
+* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menunjukkan model **Random Forest** dan **SVM RBF** mencapai *Accuracy* `100,00%` dan `99,33%`.
+
+## Pelengkap Tujuh Tahap
+
+| Tahap | Isi tambahan di notebook | Keluaran di `hasil/` |
+|---|---|---|
+| Eksplorasi | Statistik tiap kanal, histogram, grafik awan | `statistik_kanal.csv`, `05`–`07` |
+| Prapemrosesan | Citra sebelum dan sesudah | `08_prapemrosesan_sebelum_sesudah.png` |
+| Segmentasi | Metode kedua (region growing), Otsu buatan sendiri, uji sensitivitas | `09_perbandingan_segmentasi.png`, `sensitivitas_parameter.csv` |
+| Fitur dan representasi | GLCM dan kode rantai buatan sendiri, peta berlegenda dan berskala | `fitur_tekstur_kontur.csv`, `10_peta_hasil.png` |
+| Analisis | Penelusuran galat, validasi ML per blok 2 km, klaim–bukti–batasan | di notebook (Bagian 5C dan 7) |
+
+Luas utama tetap memakai Otsu (405,39 ha pada 25 November). Region growing memberi 1.052,38 ha, dengan IoU antar-masker 38,04%. Titik acuan masih otomatis dan belum dilabeli secara visual.
+
+Lingkungan uji: Python 3.12, NumPy 2.5, OpenCV 5.0, scikit-image 0.26, rasterio 1.5, matplotlib 3.11, scikit-learn 1.9. Benih acak: 2026.

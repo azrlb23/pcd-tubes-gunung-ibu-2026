@@ -1,0 +1,181 @@
+## 1 ~~ Persiapan Lingkungan dan Metadata 4 Scene
+P: Memuat pustaka, menentukan folder kerja, membaca metadata, lalu mencetak tabel identitas keempat citra.
+IO: Input `dataset/metadata_scene.json`. Output daftar tanggal `DATES`, folder `hasil/`, dan tabel metadata di layar.
+K: Semua sel berikutnya bergantung pada `DATES`, `DATASET_DIR`, dan `HASIL_DIR`. Metadata juga menjadi bukti asal data yang bisa ditelusuri ulang.
+1-1 ~~ Komentar judul bagian ~~ B1 ~~ Baris berawalan `#` tidak dieksekusi. Ia menandai awal Bagian 0. ~~ Pembaca notebook langsung tahu tahap pipeline yang sedang berjalan.
+2-4 ~~ Import pustaka dasar ~~ B1 ~~ `os`, `json`, `csv` untuk path dan berkas; `numpy` (`np`) untuk hitungan array; `cv2` adalah OpenCV. ~~ Seluruh citra diperlakukan sebagai array `np`. OpenCV dipakai untuk memperlebar masker awan (Sel 2) dan sebagai pembanding keliling kode rantai (Sel 8).
+5-7 ~~ Import GeoTIFF, plot, dan ndimage ~~ B1,A5 ~~ `rasterio` membaca GeoTIFF beserta georeferensinya, `matplotlib.pyplot` menggambar, `scipy.ndimage` menyediakan operasi citra. ~~ `cv2.imread` atau PIL tidak membaca CRS dan transform, sehingga luas dalam meter tidak bisa dipertanggungjawabkan. `ndimage` diimpor tetapi tidak dipakai di sel mana pun, jadi jawab jujur bila ditanya.
+8-10 ~~ Import fungsi scikit-image ~~ B1,D4,D10,D9,D7 ~~ `threshold_otsu`, `label`, `regionprops`, `opening`, `closing`, dan `disk`. ~~ Ini inti segmentasi dan ekstraksi fitur. Memakai implementasi pustaka yang teruji mengurangi risiko salah tulis algoritme.
+12-12 ~~ Resolusi figure ~~ C4 ~~ `figure.dpi = 120` membuat gambar di notebook lebih tajam. ~~ Hanya memengaruhi tampilan di layar. File yang disimpan memakai `dpi=150` sendiri.
+14-19 ~~ Path yang portabel ~~ B7 ~~ Jika `PCD_Tubes/dataset` ada, notebook dijalankan dari folder induk; jika tidak, dari folder proyek. `os.path.join` merangkai path, `makedirs(..., exist_ok=True)` membuat `hasil/`. ~~ Notebook tetap jalan dari dua lokasi tanpa mengubah kode. Bila tidak begitu: path ditulis tetap dan gagal di komputer anggota lain.
+20-21 ~~ Membaca JSON dengan context manager ~~ B7,A6 ~~ `json.load` mengubah berkas menjadi list berisi dictionary, satu per scene. Blok `with` menutup berkas otomatis. ~~ Tanggal dan ID produk tidak diketik ulang di kode, sehingga tidak bisa berbeda dengan sumbernya.
+23-23 ~~ List comprehension tanggal ~~ B2 ~~ Mengambil nilai `tanggal` dari tiap scene menjadi `DATES`. Urutannya kronologis, jadi `DATES[0]` adalah baseline dan `DATES[-1]` kondisi akhir. ~~ Seluruh loop empat tanggal memakai daftar yang sama. Bila urutan di JSON tertukar, baseline ikut tertukar tanpa error.
+24-26 ~~ Header tabel dengan f-string ~~ B2 ~~ `"=" * 112` membuat garis pemisah; `:<11` berarti rata kiri selebar 11 karakter. ~~ Tabel di output mudah dibaca dan disalin ke laporan.
+27-30 ~~ Loop isi tabel ~~ B2,A6 ~~ Untuk tiap scene, gabungkan persentase awan scene dan awan AOI lalu cetak satu baris. ~~ Awan scene (seluruh tile) bisa jauh berbeda dengan awan AOI: 2,91% lawan 10,02% pada April. Yang relevan untuk analisis adalah AOI.
+31-32 ~~ Mencetak ID produk ~~ A6 ~~ Menampilkan ID `.SAFE` lengkap untuk tiap tanggal. ~~ ID produk memungkinkan dosen mengunduh data yang persis sama dari Copernicus (reproducibility).
+
+## 2 ~~ Pemuatan GeoTIFF, Cloud Masking SCL, dan Komposit Warna
+P: Membaca 7 kanal untuk 4 tanggal, menandai awan, menghitung luas per piksel, lalu menampilkan komposit True-Color dan False-Color SWIR.
+IO: Input 28 berkas GeoTIFF. Output `data_by_date`, `clouds_by_date`, `meta`, `px_to_ha`, `valid_all`, `rgb_imgs`, `swir_imgs`, dan `01_perbandingan_rgb_swir.png`.
+K: Semua analisis berikutnya memakai nilai reflektans dan masker awan yang dibentuk di sini.
+1-1 ~~ Komentar judul ~~ B1 ~~ Menandai Bagian 1. ~~ Penanda tahap pipeline.
+2-6 ~~ Fungsi pemuat kanal ~~ A1,B2,B7 ~~ `load_sentinel_bands` menerima satu tanggal, menyusun nama folder dan awalan berkas, lalu menyiapkan dictionary `bands` dan `meta = None`. ~~ Satu fungsi dipakai empat kali. Bila tidak begitu: kode baca berkas disalin per tanggal dan rawan salah nama.
+7-10 ~~ Membaca kanal pertama GeoTIFF ~~ A3,A2,A5 ~~ Untuk tiap kanal, buka berkas dengan `rasterio.open` dan `src.read(1)` mengambil band ke-1 sebagai array 2D. ~~ Berkas `(Raw)` berisi satu kanal per berkas dengan nilai `float32`, bukan warna 8-bit, sehingga reflektans tidak terkuantisasi menjadi 0–255.
+11-13 ~~ Menyimpan georeferensi sekali ~~ A5,A4 ~~ Saat kanal pertama dibaca, simpan `crs`, `transform`, `res`, dan `shape` ke `meta`, lalu fungsi mengembalikan `bands` dan `meta`. ~~ Semua kanal sudah diselaraskan ke grid yang sama, jadi cukup satu kali. Kode tidak memeriksa kesamaan grid; ia mengandalkannya.
+15-18 ~~ Wadah hasil dan kelas awan SCL ~~ C1,B2 ~~ `cloud_classes = [0, 3, 8, 9, 10]`: tanpa data, bayangan awan, awan probabilitas sedang, awan tebal, dan sirus tipis. ~~ Piksel pada kelas ini tidak mewakili permukaan tanah. Bila tidak dibuang, NDVI awan yang rendah akan terbaca sebagai vegetasi rusak.
+19-27 ~~ Pelebaran masker awan 100 m ~~ C5,D8,D7 ~~ `BUFFER_AWAN_PX = 10` dan fungsi `perlebar` yang melakukan dilasi masker dengan cakram berjari-jari 10 piksel (`cv2.dilate`). ~~ Tepi awan dan kabut tipis sering lolos dari SCL lalu terbaca sebagai penurunan NDVI. Luas terdampak sangat peka terhadap lebar ini (diuji di Sel 5).
+29-33 ~~ Loop muat empat tanggal ~~ A1,B2 ~~ Simpan kanal ke `data_by_date[d]` dan ambil `meta` dari tanggal pertama. ~~ Akses menjadi `data_by_date[d]['B08']`, jelas tanggal dan kanalnya.
+34-36 ~~ Dua versi masker awan ~~ C1,C5,B5 ~~ `awan_scl[d]` adalah masker asli SCL (`np.isin`), dipakai untuk statistik tutupan awan. `clouds_by_date[d]` adalah versi yang sudah diperlebar, dipakai untuk semua analisis. Awan asli 10,02%, 6,80%, 30,10%, 33,37%; setelah diperlebar 15,29%, 12,47%, 39,76%, 45,91%. ~~ Vektorisasi memeriksa 2,65 juta piksel tanpa loop. Menyimpan keduanya membuat angka tutupan awan tetap jujur.
+38-39 ~~ Luas piksel dan konversi hektare ~~ A4 ~~ `res[0] * res[1]` memberi luas piksel (99,97 m²); dibagi 10.000 menjadi hektare. ~~ Luas diambil dari metadata, bukan ditulis tetap 100 m². `abs` diperlukan karena resolusi sumbu y bisa bertanda negatif.
+40-42 ~~ Irisan area bebas awan ~~ B4,C1 ~~ Mulai dari semua `True`, lalu `&=` dengan `~clouds` tiap tanggal. Sisa `True` hanya piksel yang cerah di keempat tanggal (masker awan yang sudah diperlebar). ~~ Ini area bersama untuk perbandingan yang adil antar tanggal. Dipakai lagi di Sel 5.
+44-45 ~~ Ringkasan dimensi ~~ A4,A5 ~~ Cetak ukuran 1517 × 1750 px, CRS `EPSG:32652`, 726.107 piksel bersama (27,35%), dan posisi kawah. ~~ Ukuran citra berarti AOI sekitar 17,5 × 15,2 km (265 km²), masih di bawah batas 20 × 20 km pada brief.
+47-54 ~~ Menentukan lokasi kawah dan radius 1 km ~~ D14,D5 ~~ Piksel panas 26 April dicari dengan tiga ambang, kawah = median baris dan kolomnya, hasilnya (684, 900). `dekat_kawah` adalah masker piksel berjarak paling jauh 1 km. ~~ Anomali panas hanya dihitung di sekitar kawah, supaya atap, lahan terbakar, atau piksel aneh di tempat jauh tidak ikut terhitung. Median tahan terhadap beberapa piksel nyasar.
+56-57 ~~ Fungsi stretch RGB ~~ C2,B3,A2 ~~ `np.stack(..., axis=-1)` menumpuk tiga kanal menjadi array (baris, kolom, 3). Parameter bawaan persentil 2 dan 98. ~~ Reflektans vegetasi kecil (umumnya di bawah 0,3), sehingga tanpa peregangan citra tampak gelap.
+58-64 ~~ Contrast stretching per kanal ~~ C2 ~~ Untuk tiap kanal: ambil persentil 2 dan 98, petakan ke 0–1, lalu `clip`. `max(hi - lo, 1e-6)` mencegah bagi nol. ~~ Persentil tahan terhadap pencilan seperti awan sangat terang. Bila memakai min–max, satu piksel ekstrem membuat sisanya gelap.
+65-68 ~~ Komposit True-Color dan False-Color ~~ C3,B2 ~~ `rgb_imgs` = B04, B03, B02. `swir_imgs` = B12, B08, B04 dipetakan ke R, G, B. ~~ Pada komposit SWIR, vegetasi tampak hijau (B08 tinggi) dan sumber panas tampak merah–kuning (B12 tinggi). Karena persentil dihitung per citra, warna antar tanggal **tidak** bisa dibandingkan secara kuantitatif.
+69-75 ~~ Grid 2 × 4 subplot ~~ C4 ~~ Baris atas True-Color, baris bawah False-Color; `enumerate` memberi indeks kolom `j`; `axis('off')` menyembunyikan sumbu. ~~ Empat tanggal berdampingan memudahkan pembandingan visual.
+77-81 ~~ Judul, atribusi, dan simpan gambar ~~ C4 ~~ `suptitle` memberi judul, `fig.text` menulis atribusi Copernicus, `savefig` menyimpan PNG. `h_pad=3.0` memberi jarak antar baris panel agar judul tidak menimpa citra. ~~ Atribusi "Contains modified Copernicus Sentinel data" adalah syarat lisensi data.
+
+## 3 ~~ Eksplorasi Dataset dan Bukti Prapemrosesan
+P: Memeriksa keseragaman grid, menghitung statistik tiap kanal, menggambar histogram dan tutupan awan, lalu memperlihatkan citra sebelum dan sesudah prapemrosesan.
+IO: Input `data_by_date`, `clouds_by_date`, `awan_scl`. Output `statistik_kanal.csv` dan gambar `05`–`08`.
+K: Brief meminta eksplorasi data sebelum metode dipilih. Temuan di sini menjelaskan mengapa masker awan diperlukan dan mengapa angka 26 Oktober harus dibaca hati-hati.
+1-2 ~~ Komentar dan daftar kanal ~~ C6,B2 ~~ `BANDS_REF` berisi enam kanal reflektans. ~~ Satu daftar dipakai untuk semua loop.
+4-6 ~~ Pemeriksaan grid seragam ~~ A4,A5 ~~ `assert` memastikan semua kanal semua tanggal berukuran sama. ~~ Penyelarasan ke grid 10 m dilakukan saat ekspor GeoTIFF. Bila ada berkas yang berbeda ukuran, notebook berhenti di sini, bukan menghasilkan angka salah.
+8-16 ~~ Statistik per kanal ~~ C6,B5 ~~ Untuk tiap tanggal dan kanal, ambil piksel bebas awan lalu hitung min, maks, rerata, persentil 2, median, dan persentil 98. ~~ Angka ringkas ini menunjukkan rentang reflektans dan adanya nilai ekstrem.
+17-24 ~~ Simpan dan cetak statistik ~~ B7,B2 ~~ Tulis `statistik_kanal.csv` lalu cetak tabel. ~~ Bisa diperiksa tanpa menjalankan ulang.
+26-31 ~~ Fungsi simpan gambar ~~ C4,B1 ~~ `simpan` menambah atribusi Copernicus, merapikan tata letak, menyimpan PNG, lalu menampilkan. ~~ Menghindari kode yang sama diulang untuk tiap gambar.
+33-41 ~~ Histogram reflektans kanal ~~ C6,C4 ~~ Histogram B04, B08, B11, B12 untuk empat tanggal dalam satu panel per kanal. ~~ Pergeseran histogram antar tanggal terlihat: pada 26 Oktober B04 naik dan B08 turun.
+43-52 ~~ Histogram NDVI ~~ C6,D1 ~~ Sebaran NDVI piksel bebas awan beserta mediannya: 0,832, 0,819, 0,593, 0,784. ~~ Median 26 Oktober paling rendah.
+54-61 ~~ Diagram tutupan awan ~~ C1,C4 ~~ Persentase awan dan bayangan asli tiap tanggal sebagai diagram batang. ~~ Tutupan awan berbeda jauh antar tanggal (6,80% sampai 33,37%), sehingga luas antar tanggal tidak dihitung pada wilayah yang sama.
+63-70 ~~ Mencetak temuan eksplorasi ~~ C6,B2 ~~ Temuan disusun dari angka, bukan diketik manual. Persentil 2 B04 naik dari 0,0171 ke 0,0476 pada 26 Oktober. ~~ Piksel tergelap yang ikut terang menandakan kabut atau abu di atmosfer, jadi sebagian penurunan NDVI tanggal itu mungkin bukan kerusakan.
+72-83 ~~ Bukti sebelum dan sesudah ~~ C2,C5,C4 ~~ Empat panel: RGB mentah, RGB hasil peregangan, NDVI tanpa masker, NDVI dengan masker. ~~ Memperlihatkan efek prapemrosesan. Peregangan hanya untuk tampilan, dan efeknya kecil karena awan ikut dihitung dalam persentil.
+
+## 4 ~~ NDVI Multitemporal, Segmentasi ΔNDVI dengan Otsu, dan Morfologi
+P: Menghitung NDVI, menentukan ambang perubahan, membersihkan masker, menghitung luas per tanggal, dan membuat grafik.
+IO: Input `data_by_date`, `clouds_by_date`, `px_to_ha`. Output `ndvi_by_date`, `clean_loss_filt`, `ringkasan_4_tanggal.csv`, dan `02_segmentasi_ndvi.png`.
+K: Sel ini menjawab pertanyaan penelitian pertama: berapa luas vegetasi yang turun dan berapa bercaknya. Hasil April–November: 405,39 ha dalam 197 bercak.
+1-7 ~~ NDVI untuk tiap tanggal ~~ D1,B6,B5 ~~ `(B08 - B04) / (B08 + B04 + eps)` dihitung serentak untuk semua piksel. ~~ Daun sehat menyerap merah dan memantulkan NIR, sehingga NDVI tinggi. `eps = 1e-6` mencegah pembagian nol di piksel tanpa data.
+9-12 ~~ Menentukan citra pra dan pasca ~~ D2,B2 ~~ `base_date` = 26 April, `end_date` = 25 November. ~~ Memberi nama yang jelas untuk dua citra yang dibandingkan.
+14-17 ~~ Masker pasangan dan masker vegetasi awal ~~ B4,C1,D3 ~~ `valid_pair` cerah di kedua tanggal; `veg_pre` menambah syarat NDVI awal > 0,35. ~~ Hanya piksel yang semula bervegetasi yang boleh disebut "kehilangan vegetasi". Bila tidak: kawah gundul dan air ikut terhitung.
+18-18 ~~ Citra selisih ΔNDVI ~~ D2 ~~ `ndvi_pre - ndvi_post`: nilai positif berarti kehijauan turun. ~~ Change detection dengan pengurangan citra, operasi aritmetika antar citra yang paling sederhana.
+20-24 ~~ Ambang Otsu dengan batas bawah ~~ D4,D3,B5 ~~ Ambil ΔNDVI positif (> 0,05) pada vegetasi sebagai array 1D, cari ambang Otsu (0,2397), lalu `max(th_otsu, 0.20)`. ~~ Otsu membuat ambang ditentukan data, bukan tebakan. Batas 0,20 mencegah fluktuasi kecil dianggap rusak bila Otsu terlalu rendah. Ambang dari pasangan April–November ini dipakai juga untuk tanggal lain.
+26-32 ~~ Elemen penstruktur dan header tabel ~~ D7 ~~ `disk(2)` adalah cakram 5 × 5 berjari-jari 2 piksel (sekitar 20 m). `ts_rows` menampung hasil per tanggal. ~~ Cakram isotropik: tidak mengistimewakan arah tertentu, cocok untuk bercak alami.
+33-37 ~~ Loop time series dan baseline nol ~~ E4,C1 ~~ Untuk tiap tanggal: masker pasangan `v_pair_d`, rerata NDVI dari piksel cerah tanggal itu, dan baseline diisi nol. ~~ Satu loop menghasilkan angka untuk semua tanggal dengan cara yang sama. **Perhatian:** tiap tanggal memakai masker awan berbeda, jadi rerata NDVI dan luas antar tanggal dihitung pada wilayah yang tidak sama.
+38-40 ~~ Segmentasi mentah ~~ D3,D2,B4 ~~ Rusak bila cerah, semula vegetasi, dan selisih > 0,2397. ~~ Gabungan tiga syarat boolean menghasilkan citra biner: 1 = rusak, 0 = bukan.
+41-42 ~~ Opening lalu closing ~~ D9,D8,D7 ~~ `opening` (erosi lalu dilasi) menghapus bintik kecil; `closing` (dilasi lalu erosi) menutup lubang dan celah sempit. ~~ Ambang per piksel selalu menyisakan derau. Urutan opening dulu supaya derau tidak ikut tersambung oleh closing.
+43-45 ~~ Connected component labeling ~~ D10 ~~ `label(..., connectivity=2)` memberi nomor unik tiap kelompok piksel yang bersentuhan, termasuk diagonal (8-tetangga). Siapkan masker kosong `cln_filt`. ~~ Tanpa label, kita hanya tahu jumlah piksel, bukan jumlah bercak.
+46-49 ~~ Penyaringan luas minimum ~~ D11,E1 ~~ Simpan hanya region dengan `area >= 25` piksel (≈ 0,25 ha) dan hitung jumlahnya di `n_p`. ~~ Bercak sangat kecil lebih mungkin derau atau tepi awan daripada kerusakan nyata.
+50-54 ~~ Konversi hektare dan simpan hasil akhir ~~ A4,E4 ~~ Luas = jumlah piksel × `px_to_ha`. Masker tanggal akhir disimpan sebagai `raw_loss` dan `clean_loss_filt`. ~~ `clean_loss_filt` dipakai lagi di Sel 5, 7, 9, 10, dan 12. `raw_loss` disimpan tetapi tidak dipakai lagi.
+55-57 ~~ Catat dan cetak baris hasil ~~ E4,B2 ~~ Simpan dictionary per tanggal ke `ts_rows` lalu cetak. ~~ Satu struktur data dipakai untuk layar, CSV, dan grafik sehingga angkanya konsisten.
+59-62 ~~ Menulis CSV ~~ B7 ~~ `csv.DictWriter` menulis header lalu semua baris. `newline=''` mencegah baris kosong ganda di Windows. ~~ Angka hasil bisa diperiksa tanpa menjalankan ulang notebook.
+64-68 ~~ Peta NDVI baseline ~~ C4,B5 ~~ `np.where(valid_pair, ndvi_pre, np.nan)` menampilkan awan sebagai putih; colormap `YlGn`, rentang −0,2 sampai 0,9. ~~ `NaN` tidak diwarnai, sehingga area tanpa data tidak disangka bernilai rendah.
+70-73 ~~ Peta NDVI akhir ~~ C4 ~~ Sama seperti sebelumnya untuk `ndvi_post`. ~~ `vmin` dan `vmax` yang identik membuat kedua peta bisa dibandingkan warnanya.
+75-84 ~~ Grafik garis rerata NDVI ~~ E4,C4,B2 ~~ Ambil nilai NDVI dan luas dari `ts_rows`, gambar garis hijau, lalu `ylim` diambil dari nilai minimum dan maksimum ± 0,05. ~~ Batas sumbu mengikuti data, sehingga titik terendah (26 Oktober, 0,5785) tetap terlihat.
+86-89 ~~ Sumbu kedua untuk luas ~~ C4,E4 ~~ `twinx` menumpuk diagram batang luas kerusakan dengan sumbu y sendiri. ~~ Dua besaran berbeda satuan bisa dibaca pada satu panel.
+91-95 ~~ Overlay masker pada RGB ~~ C4,B5 ~~ Salin citra akhir lalu piksel `True` pada masker diwarnai merah. ~~ `.copy()` penting: tanpa itu `rgb_imgs` ikut berubah dan sel lain menampilkan warna merah.
+97-101 ~~ Judul, atribusi, simpan ~~ C4 ~~ Menyimpan `02_segmentasi_ndvi.png`. ~~ Gambar dipakai di laporan dan README.
+
+## 5 ~~ Otsu Buatan Sendiri, Region Growing, dan Uji Sensitivitas
+P: Menulis Otsu dari definisinya, membandingkan hasil ambang dengan metode kedua berbasis wilayah, lalu menguji seberapa peka luas terhadap tiap parameter.
+IO: Input `dndvi_final`, `veg_pre`, `clean_loss_filt`, `awan_scl`. Output `mask_wilayah`, `09_perbandingan_segmentasi.png`, `sensitivitas_parameter.csv`.
+K: Brief meminta metode sendiri, pembandingan dua metode, dan analisis pengaruh parameter.
+1-2 ~~ Komentar dan import hysteresis ~~ D12,B1 ~~ Impor `apply_hysteresis_threshold`. ~~ Dipakai sebagai metode segmentasi kedua.
+4-19 ~~ Otsu dari definisi ~~ D4,B5 ~~ Histogram 256 bin, lalu untuk tiap kemungkinan ambang hitung proporsi (w0, w1) dan rerata (m0, m1) dua kelas; pilih ambang dengan varians antar kelas terbesar. ~~ Membuktikan paham cara kerja Otsu, tidak hanya memanggil pustaka.
+21-22 ~~ Pencocokan dengan pustaka ~~ D4 ~~ Hasil sendiri 0,239675, scikit-image 0,239675, selisih nol. ~~ Pemeriksaan bahwa implementasi benar.
+24-31 ~~ Fungsi pembersih bersama ~~ D9,D11,D10 ~~ Opening, closing, label, lalu buang komponen di bawah `min_px`. `np.bincount` menghitung ukuran tiap label sekaligus. ~~ Semua metode dibersihkan dengan alur yang sama, sehingga perbedaan hasil berasal dari ambangnya.
+33-37 ~~ Region growing (hysteresis) ~~ D12,D3 ~~ Benih: ΔNDVI > 0,40. Benih tumbuh ke tetangga yang ΔNDVI > 0,15. ~~ Berbeda dari satu ambang global: piksel lemah diterima hanya bila tersambung ke piksel kuat.
+39-47 ~~ Membandingkan luas dan tumpang tindih ~~ D12,F5 ~~ Otsu 405,39 ha (197 bercak), region growing 1.052,38 ha (303 bercak), IoU antar keduanya 38,04%. ~~ Pilihan metode mengubah luas lebih dari dua kali lipat, jadi angka luas selalu disebut bersama metodenya.
+49-63 ~~ Gambar perbandingan ~~ C4,B5 ~~ Merah: ditandai keduanya; kuning: hanya Otsu; biru: hanya region growing. ~~ Lokasi perbedaan bisa diperiksa mata.
+65-83 ~~ Uji sensitivitas parameter ~~ D13,D4,D7 ~~ Ubah satu parameter per kali: ambang ΔNDVI, radius morfologi, luas minimum, pasangan ambang hysteresis, dan skala ambang SWIR. ~~ Contoh: ambang 0,15 memberi 1.128,29 ha, 0,35 memberi 159,14 ha. Luas paling peka terhadap ambang.
+84-92 ~~ Pengaruh lebar masker awan ~~ C5,D13 ~~ Luas tiap tanggal dihitung ulang dengan pelebaran 0, 50, 100, dan 200 m. Untuk November: 731,8, 510,0, 405,4, 294,2 ha. ~~ Lebar masker awan adalah sumber ketidakpastian besar; 26 Oktober tetap terluas pada semua lebar.
+94-99 ~~ Apakah 26 Oktober tetap terluas ~~ E4,C1,D13 ~~ Luas dilaporkan tiga cara: hektare, persen vegetasi teramati, dan pada area bersama empat tanggal (1.369,1; 2.996,5; 106,6 ha). ~~ Karena tiap tanggal tertutup awan berbeda, urutannya perlu diperiksa dengan wilayah yang sama. Urutan tetap: Oktober terluas.
+101-107 ~~ Simpan dan cetak sensitivitas ~~ B7,B2 ~~ Tulis CSV dan cetak semua kombinasi. ~~ Angka pada laporan bisa ditelusuri.
+
+## 6 ~~ Deteksi Anomali Panas SWIR pada Kawah
+P: Menandai piksel panas dengan tiga syarat spektral, mencari pusatnya, lalu memperbesar area kawah.
+IO: Input kanal B04, B11, B12. Output `hot_results`, pusat anomali, dan `03_anomali_panas_swir.png`.
+K: Menjawab pertanyaan penelitian kedua tentang perkembangan panas kawah.
+1-5 ~~ Persiapan wadah dan judul ~~ D5,B2 ~~ `hot_results` menyimpan hasil per tanggal, `centroids` menyimpan pusat anomali. ~~ Hasil dipakai lagi saat membuat gambar.
+6-13 ~~ Ambang multi-syarat ~~ D5,D3,D14,B6 ~~ Piksel panas bila dekat kawah (≤ 1 km), `B12 > 0.45`, rasio `B12/B11 > 1.15`, dan `B04 < 0.35`. ~~ Benda sangat panas memancar lebih kuat di B12 (≈2190 nm) daripada B11 (≈1610 nm). Syarat B04 menyingkirkan awan terang. Ketiga angka ambang ditetapkan manual, bukan dihitung dari data.
+14-15 ~~ Menghitung luas anomali ~~ A4,B4 ~~ `sum()` pada boolean menghitung piksel `True`, lalu dikali `px_to_ha`. ~~ Mengubah hitungan piksel menjadi luas fisik.
+16-19 ~~ Nilai maksimum dan penyimpanan ~~ D5,B5 ~~ Maksimum B12, B11, dan rasio diambil hanya di piksel panas; bila tidak ada, maksimum seluruh AOI dipakai. ~~ `.max()` pada array kosong memunculkan error, maka diberi cabang `if`.
+20-24 ~~ Pusat massa anomali ~~ D6,B5 ~~ `np.nonzero` mengembalikan koordinat baris dan kolom piksel panas; rerata keduanya adalah centroid. ~~ Pusat ini dipakai untuk menentukan jendela zoom. Cabang cetaknya melaporkan hasil tiap tanggal.
+25-27 ~~ Cabang tanpa anomali ~~ D5 ~~ Bila 0 piksel, cetak B12 maksimum AOI. ~~ Pembaca tetap tahu seberapa jauh nilai tertinggi dari ambang. Pada data ini cabang ini tidak pernah terjadi.
+29-33 ~~ Menentukan ROI zoom ~~ D6,B3 ~~ Rerata centroid empat tanggal menjadi pusat (683, 907); jendela ±100 px dijepit dengan `max` dan `min` agar tidak keluar citra. ~~ Satu jendela yang sama untuk semua tanggal membuat panel bisa dibandingkan posisi demi posisi. 200 px = 2 km.
+35-40 ~~ Panel zoom dengan piksel panas kuning ~~ B3,B4,C4 ~~ Potong citra SWIR `[y0:y1, x0:x1]`, salin, lalu piksel panas diwarnai kuning. ~~ Deteksi bisa diperiksa mata: kuning harus jatuh di dalam kawah.
+41-47 ~~ Panel intensitas B12 ~~ C4,D5 ~~ Baris bawah menampilkan reflektans B12 dengan colormap `inferno`, `vmin=0`, `vmax=1.5`. ~~ Skala warna tetap antar tanggal, sehingga terang berarti benar-benar lebih tinggi. Reflektans > 1 mungkin terjadi pada sumber yang memancar sendiri.
+49-53 ~~ Judul, atribusi, simpan ~~ C4 ~~ Menyimpan `03_anomali_panas_swir.png`. ~~ Bukti visual untuk laporan.
+
+## 7 ~~ Ekstraksi Fitur Geometri dan Spektral Bercak
+P: Mengukur setiap bercak kerusakan akhir dan menyimpannya ke CSV.
+IO: Input `clean_loss_filt` dan `dndvi_final`. Output `fitur_bercak_kerusakan.csv` (197 baris) dan tabel 10 bercak terbesar.
+K: Menjawab pertanyaan penelitian ketiga bagian bentuk: luas, keliling, kekompakan, eksentrisitas.
+1-4 ~~ Label ulang dan urutkan region ~~ E1,D10,E3 ~~ `regionprops(..., intensity_image=dndvi_final)` memungkinkan statistik ΔNDVI per bercak; `sorted` mengurutkan dari yang terluas. ~~ Bercak terpenting tampil paling atas.
+6-11 ~~ Total bercak dan header ~~ E1,A4 ~~ Jumlahkan area semua region lalu konversi ke hektare: 197 bercak, 405,39 ha. ~~ Angka ini harus sama dengan hasil Sel 4, sekaligus menjadi pemeriksaan konsistensi.
+13-16 ~~ Membuka CSV dan menulis header ~~ B7 ~~ Menulis nama 9 kolom fitur. ~~ Header membuat berkas bisa dibaca tanpa membuka kode.
+17-21 ~~ Luas, keliling, kekompakan ~~ E2,E1,B6 ~~ Keliling dalam piksel × 10 menjadi meter. Kekompakan = 4πA / P², dihitung dalam satuan piksel. ~~ Kekompakan tidak bersatuan: 1 untuk lingkaran, mendekati 0 untuk bentuk memanjang atau bercabang. `+ 1e-6` mencegah bagi nol.
+22-22 ~~ Menulis satu baris fitur ~~ E3,B7 ~~ Menyimpan id, luas, keliling, kekompakan, eksentrisitas, rerata ΔNDVI, dan centroid (baris, kolom). ~~ Seluruh 197 bercak tersimpan, bukan hanya yang dicetak.
+23-26 ~~ Mencetak 10 besar ~~ E3 ~~ `if i <= 10` membatasi tampilan. ~~ Dua bercak utama (127,52 ha dan 64,99 ha) jauh lebih besar daripada bercak ketiga (18,35 ha). Bercak terbesar berada sekitar 9 km di timur laut kawah, di bawah kabut, sehingga kemungkinan bukan kerusakan akibat erupsi.
+
+## 8 ~~ Fitur Tekstur GLCM dan Kontur Kode Rantai
+P: Menghitung tekstur GLCM dan kode rantai Freeman tiap bercak dengan fungsi buatan sendiri, lalu mencocokkannya dengan pustaka.
+IO: Input `props`, B08 tanggal akhir. Output `fitur_tekstur_kontur.csv` (197 baris).
+K: Brief meminta fitur tekstur dan bentuk, serta menghargai implementasi sendiri.
+1-3 ~~ Import pembanding ~~ E5,E6,B1 ~~ `cv2` dan fungsi GLCM scikit-image dipakai hanya untuk memeriksa. ~~ Hasil utama tetap dari kode sendiri.
+5-9 ~~ Kuantisasi B08 ke 32 level ~~ E5,A2 ~~ B08 dibagi persentil 99 lalu dijadikan bilangan 0–31; empat arah ketetanggaan 0, 45, 90, 135 derajat. ~~ GLCM pada ribuan nilai pecahan akan hampir kosong; kuantisasi membuatnya bermakna.
+11-19 ~~ Matriks ko-okurensi ~~ E5,B3 ~~ Geser citra satu piksel sesuai arah, ambil pasangan yang keduanya di dalam bercak, hitung dengan `np.add.at`, lalu simetrikan (`P + P.T`). ~~ Piksel di luar bercak tidak boleh mencampuri teksturnya.
+21-28 ~~ Empat ukuran tekstur ~~ E5 ~~ Kontras, homogenitas, energi, dan korelasi dari matriks ternormalisasi. ~~ Kontras tinggi berarti tetangga sangat berbeda; homogenitas tinggi berarti halus.
+30-52 ~~ Kode rantai Freeman ~~ E6,D10 ~~ Telusuri batas luar 8 arah dari piksel pertama sampai kembali, simpan arah tiap langkah. ~~ Bentuk bercak bisa disimpan sebagai deretan angka.
+54-56 ~~ Panjang kontur ~~ E6,E2 ~~ Langkah lurus bernilai 1, diagonal bernilai √2. ~~ Taksiran keliling yang lebih jujur daripada menghitung piksel tepi.
+58-81 ~~ Hitung dan cocokkan tiap bercak ~~ E5,E6,E1 ~~ Untuk tiap bercak: rata-ratakan fitur empat arah, bandingkan dengan `graycomatrix`, dan bandingkan panjang kode rantai dengan `cv2.arcLength`. ~~ Cocok pada 197 dari 197 bercak untuk keduanya.
+83-92 ~~ Simpan dan cetak ~~ B7,E6 ~~ Tulis CSV dan cetak lima bercak terbesar. ~~ Bercak 1: kontras 1,619, homogenitas 0,608; bercak 2: 2,456 dan 0,542.
+
+## 9 ~~ Peta Hasil dengan Legenda, Skala, dan Koordinat
+P: Menyusun peta akhir: bercak terdampak, kontur, area tak teramati, kawah, skala, arah utara, dan koordinat UTM.
+IO: Input `clean_loss_filt`, `valid_pair`, `meta`. Output `10_peta_hasil.png`.
+K: Hasil segmentasi baru bisa dipakai pembaca bila posisinya jelas.
+1-3 ~~ Import elemen legenda ~~ E7,B1 ~~ `Patch`, `Rectangle`, dan `Line2D` untuk legenda dan batang skala. ~~ Legenda dibuat manual agar bisa menjelaskan tiap warna.
+5-7 ~~ Batas koordinat UTM ~~ E7,A5 ~~ Ambil titik asal dan ukuran piksel dari `transform`, ubah ke kilometer. ~~ Sumbu peta menunjukkan koordinat nyata, bukan nomor piksel.
+8-16 ~~ Lapisan warna ~~ E7,B5,C5 ~~ Area tak teramati dipucatkan abu-abu, area terdampak diwarnai merah, kontur kuning. ~~ Pembaca bisa membedakan 'tidak rusak' dari 'tidak terlihat'.
+17-24 ~~ Kawah, skala, dan arah utara ~~ E7,D14 ~~ Segitiga putih di kawah, batang skala 2 km, panah U. ~~ Unsur baku sebuah peta.
+25-37 ~~ Legenda, judul, simpan ~~ E7,C4 ~~ Legenda memuat luas 405,39 ha; judul menyebut kedua tanggal; disimpan sebagai PNG. ~~ Peta bisa berdiri sendiri di laporan atau slide.
+
+## 10 ~~ Evaluasi terhadap Baseline 150 Titik
+P: Membuat 75 titik acuan "rusak" dan 75 titik "aman", membandingkannya dengan masker, lalu menghitung metrik.
+IO: Input `veg_pre`, `dndvi_final`, `ndvi_post`, `clean_loss_filt`. Output `baseline_150_titik.csv`, lima metrik, dan `04_evaluasi_baseline.png`.
+K: Memberi ukuran kuantitatif atas hasil segmentasi. Baca topik F10 sebelum mengutip angkanya.
+1-5 ~~ Generator acak ber-seed ~~ F2 ~~ `np.random.default_rng(2026)`. ~~ Titik yang terpilih selalu sama setiap kali dijalankan.
+6-7 ~~ Aturan pembentuk acuan ~~ F1,F10,B4 ~~ Positif: vegetasi dengan ΔNDVI > 0,25 dan NDVI akhir < 0,35. Negatif: |ΔNDVI| < 0,10. ~~ Zona kawah tidak bisa disurvei, jadi acuan dibuat otomatis dari citra. **Kelemahan:** acuan memakai ΔNDVI yang sama dengan metode yang diuji, sehingga evaluasinya sirkular. Ini bukan acuan hasil interpretasi visual seperti yang diminta brief.
+9-10 ~~ Daftar koordinat kandidat ~~ B5,F1 ~~ `np.argwhere` mengubah masker menjadi daftar pasangan (baris, kolom). ~~ Sampling dilakukan atas koordinat, bukan atas citra.
+12-16 ~~ Stratified sampling tanpa pengembalian ~~ F1,F2,B5 ~~ Pilih 75 indeks dari tiap kelompok, `replace=False`, lalu ambil koordinatnya. ~~ Kelas dibuat seimbang. Akibatnya akurasi tidak mencerminkan proporsi asli di lapangan, tempat piksel rusak jauh lebih sedikit.
+18-20 ~~ Label acuan dan prediksi ~~ F1,B5 ~~ `y_true` = 75 satu dan 75 nol; `y_pred` dibaca dari masker akhir di titik yang sama. ~~ Dua vektor sejajar adalah bahan semua metrik.
+22-29 ~~ Simpan 150 titik ke CSV ~~ B7,F1 ~~ `zip` menggabungkan koordinat, label, dan prediksi; `enumerate(..., 1)` memberi id mulai 1. ~~ Setiap titik bisa diaudit satu per satu.
+30-33 ~~ Empat sel confusion matrix ~~ F3,B4 ~~ TP = 62, FP = 0, TN = 75, FN = 13. ~~ Dihitung manual dengan operasi boolean sehingga definisinya terlihat.
+35-40 ~~ Lima metrik ~~ F4,F5 ~~ Accuracy 91,33%, Precision 100%, Recall 82,67%, F1 90,51%, IoU 82,67%. ~~ `max(..., 1)` mencegah bagi nol. Dari 13 titik yang luput, 12 hilang pada opening–closing dan 1 pada filter luas (ditelusuri di Sel 12).
+42-48 ~~ Mencetak hasil ~~ F4 ~~ `:.2f` membulatkan dua desimal. ~~ Angka ini yang dikutip di laporan.
+50-56 ~~ Menggambar confusion matrix ~~ F3,C4 ~~ Matriks disusun `[[tn, fp], [fn, tp]]`; teks putih pada sel bernilai > 35. ~~ Susunan ini sama dengan konvensi scikit-learn: baris acuan, kolom prediksi.
+57-59 ~~ Label sumbu matriks ~~ F3 ~~ Menamai kolom prediksi dan baris acuan serta mencantumkan Acc, F1, IoU di judul. ~~ Matriks tanpa label mudah dibaca terbalik.
+61-66 ~~ Sebaran spasial titik ~~ C4,F1 ~~ `scatter` memakai (kolom, baris) sebagai (x, y): hijau = aman, merah = terdampak. ~~ Urutan indeks array (baris, kolom) terbalik dari koordinat plot (x, y); tertukar berarti titik salah tempat.
+68-71 ~~ Atribusi dan simpan ~~ C4 ~~ Menyimpan `04_evaluasi_baseline.png`. ~~ Bukti evaluasi untuk laporan.
+
+## 11 ~~ Klasifikasi Machine Learning (Bonus): Random Forest dan SVM
+P: Melatih dua classifier pada 12 fitur reflektans di 150 titik acuan dengan 5-fold cross-validation.
+IO: Input `data_by_date`, `pts_all`, `y_true`. Output metrik dan confusion matrix kedua model.
+K: Pembanding opsional terhadap metode ambang. Baca topik F10 sebelum mengutip angkanya.
+1-2 ~~ Komentar dan rujukan ~~ F7,F8 ~~ Mencantumkan Breiman (2001) dan Cortes & Vapnik (1995). ~~ Metode yang dipakai harus punya rujukan ilmiah.
+3-8 ~~ Import scikit-learn ~~ B1,F7,F8,F9 ~~ Model, penskala, pipeline, pembagi fold, dan metrik. ~~ Seluruh alur evaluasi memakai API yang seragam.
+10-16 ~~ Matriks fitur 150 × 12 ~~ F6,B5,B3 ~~ 6 kanal pra dan 6 kanal pasca diambil di tiap titik, lalu `column_stack` menyusunnya menjadi kolom. ~~ Model menerima perubahan spektral penuh, bukan hanya NDVI. Namun B04 dan B08, bahan NDVI pembentuk label, ada di dalam fitur.
+17-17 ~~ Pembagi 5-fold berstrata ~~ F9,F2 ~~ Tiap fold menjaga proporsi kelas 50:50; `shuffle` dengan seed 2026. ~~ Setiap titik diuji tepat sekali oleh model yang tidak melihatnya saat latih.
+19-20 ~~ Header output ~~ F9 ~~ Mencetak judul evaluasi. ~~ Memisahkan hasil ML dari hasil metode ambang.
+21-26 ~~ Daftar dua model ~~ F7,F8 ~~ Random Forest 200 pohon; SVM kernel RBF, `C=1.0`, didahului `StandardScaler` dalam satu pipeline. ~~ Penskala berada di dalam pipeline sehingga hanya belajar dari data latih tiap fold. Bila di-fit pada semua data: kebocoran.
+27-29 ~~ Prediksi silang dan metrik ~~ F9,F3,F4 ~~ `cross_val_predict` mengumpulkan prediksi uji dari 5 fold. Random Forest: Accuracy 100%, `CM=[[75, 0], [0, 75]]`. SVM: 99,33%, `CM=[[74, 1], [0, 75]]`. ~~ Angka hampir sempurna ini terutama menunjukkan model berhasil meniru aturan pelabelan, bukan bukti akurasi di lapangan.
+
+## 12 ~~ Pembanding Metode, Penelusuran Galat, dan Validasi per Blok
+P: Membandingkan Otsu dan region growing pada 150 titik, mencari di tahap mana titik acuan hilang, lalu menguji ML dengan pemisahan per blok wilayah.
+IO: Input `y_true`, `pts_all`, `mask_wilayah`, `X_ml`. Output metrik di layar.
+K: Brief meminta analisis galat, bukan hanya angka akurasi.
+1-9 ~~ Fungsi metrik ~~ F3,F4,F5 ~~ Satu fungsi menghitung TP, FP, TN, FN dan turunannya. ~~ Dipakai untuk semua perbandingan agar rumusnya sama.
+11-14 ~~ Dua metode pada 150 titik ~~ D12,F4 ~~ Otsu: akurasi 91,33%, recall 82,67%. Region growing: 94,00%, recall 88,00%. ~~ Titik acuan otomatis, jadi ini hanya konsistensi internal, belum bukti metode mana yang lebih benar di lapangan.
+16-30 ~~ Asal false negative ~~ F3,D9,D11 ~~ Tiap titik rusak yang luput diperiksa: hilang di ambang (0), di opening–closing (12), atau di filter luas (1). ~~ Menunjukkan morfologi adalah sumber kesalahan utama terhadap acuan ini.
+32-39 ~~ Validasi per blok wilayah ~~ F11,F9 ~~ Titik dikelompokkan ke blok 2 × 2 km (52 blok); satu blok tidak pernah ada di data latih dan uji sekaligus. RF 100%, SVM 99,33%. ~~ Piksel bertetangga mirip, jadi pembagian acak bisa terlalu optimistis. Angka tetap tinggi karena labelnya berasal dari NDVI.

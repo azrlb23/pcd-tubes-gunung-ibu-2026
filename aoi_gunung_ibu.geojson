@@ -13,19 +13,34 @@
       "properties": {
         "nama": "Kawah dan Lereng Gunung Ibu, Halmahera Barat, Maluku Utara",
         "pusat_lat": 1.488,
-        "pusat_lon": 127.630,
-        "luas_km2_estimasi": 225,
-        "dimensi_km": "15.1 x 15.0 km"
+        "pusat_lon": 127.63,
+        "luas_km2_estimasi": 265.4,
+        "dimensi_km": "17.5 x 15.2 km"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
-            [127.562, 1.420],
-            [127.698, 1.420],
-            [127.698, 1.556],
-            [127.562, 1.556],
-            [127.562, 1.420]
+            [
+              127.551441,
+              1.419323
+            ],
+            [
+              127.708683,
+              1.419416
+            ],
+            [
+              127.708603,
+              1.556605
+            ],
+            [
+              127.551352,
+              1.556503
+            ],
+            [
+              127.551441,
+              1.419323
+            ]
           ]
         ]
       }

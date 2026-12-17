@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .venv/
+
+# lembar label dibuat ulang dengan label/buat_lembar.py
+label/lembar_label.html

@@ -1,0 +1,286 @@
+@A1 Citra Digital sebagai Array (Piksel, Baris, Kolom)
+loc: 2:7-10
+konsep: Citra digital adalah matriks angka berukuran M × N. Tiap elemen (piksel) diakses dengan (baris, kolom), dan titik (0, 0) berada di kiri atas.
+rumus: f(r, c),  0 ≤ r < M,  0 ≤ c < N
+jelas: `src.read(1)` menghasilkan array 2D berukuran 1517 × 1750, sekitar 2,65 juta piksel. Satu tanggal disimpan sebagai tujuh array, satu per kanal.
+kenapa: Karena citra hanyalah array, semua operasi PCD (ambang, morfologi, selisih) bisa dikerjakan dengan NumPy tanpa loop per piksel.
+@A2 Tipe Data dan Reflektans (float32 vs uint8)
+loc: 2:56-57
+konsep: Kuantisasi menentukan nilai yang bisa disimpan piksel. JPG/PNG umumnya `uint8` (0–255), sedangkan produk ilmiah menyimpan reflektans permukaan sebagai bilangan pecahan.
+rumus: reflektans = cahaya dipantulkan / cahaya datang  (umumnya 0–1)
+jelas: GeoTIFF di proyek ini bertipe `float32`. Nilai di atas 1 bisa muncul pada piksel panas (B12 sampai 1,51). Konversi `astype(np.float32)` di fungsi stretch menjaga perhitungan tetap pecahan.
+kenapa: NDVI dan ambang SWIR hanya bermakna pada nilai fisik asli. Warna 8-bit hasil render sudah diubah untuk mata.
+@A3 Kanal Spektral Sentinel-2
+loc: 2:7-7
+konsep: Citra multispektral merekam beberapa rentang panjang gelombang. Tiap kanal adalah citra grayscale tersendiri.
+rumus: B02 biru, B03 hijau, B04 merah, B08 NIR (10 m); B11 ≈1610 nm, B12 ≈2190 nm (SWIR, 20 m); SCL kelas piksel (20 m)
+jelas: Hanya 7 dari lapisan Sentinel-2 yang dibaca. Kanal 20 m sudah diresample ke grid 10 m saat diunduh, sehingga detail aslinya tetap 20 m.
+kenapa: B02–B04 untuk warna asli, B04 dan B08 untuk vegetasi, B11 dan B12 untuk panas, SCL untuk awan.
+@A4 Resolusi Spasial dan Luas Piksel
+loc: 2:38-39
+konsep: Resolusi spasial adalah ukuran lahan yang diwakili satu piksel. Luas suatu objek = jumlah pikselnya × luas satu piksel.
+rumus: luas (ha) = jumlah piksel × |res_x × res_y| / 10.000
+jelas: Satu piksel 99,97 m² ≈ 0,01 ha. Jadi ambang 25 piksel setara 0,25 ha.
+kenapa: Pertanyaan penelitian meminta hektare, bukan jumlah piksel.
+@A5 GeoTIFF, CRS, dan Georeferensi
+loc: 2:9-12
+konsep: GeoTIFF adalah TIFF yang menyimpan posisi geografis: CRS (sistem koordinat) dan transform (pemetaan baris/kolom ke koordinat).
+rumus: EPSG:32652 = WGS 84 / UTM zona 52N, satuan meter
+jelas: `meta` menyimpan `crs`, `transform`, `res`, `shape` dari berkas pertama.
+kenapa: Proyeksi UTM bersatuan meter membuat perhitungan luas dan keliling langsung bisa dilakukan.
+@A6 Produk Level-2A dan Metadata Scene
+loc: 1:20-23
+konsep: Level-2A adalah citra yang sudah dikoreksi atmosfer menjadi reflektans permukaan dan dilengkapi lapisan SCL. Metadata mencatat misi, waktu, ID produk, dan persentase awan.
+jelas: `metadata_scene.json` menjadi sumber daftar tanggal dan ID produk.
+kenapa: Perbandingan antar tanggal hanya adil bila pengaruh atmosfer sudah dikoreksi. ID produk membuat analisis bisa direproduksi.
+@B1 Import Pustaka
+loc: 1:2-10
+konsep: `import` memuat modul. `as` memberi alias, `from ... import` mengambil fungsi tertentu.
+jelas: NumPy untuk array, rasterio untuk GeoTIFF, matplotlib untuk plot, scikit-image untuk segmentasi, scikit-learn untuk ML.
+kenapa: Fokus kode ada pada alur pengolahan citra, bukan menulis ulang algoritme dasar.
+@B2 Dictionary, List Comprehension, dan f-string
+loc: 2:65-66
+konsep: Dictionary memetakan kunci ke nilai. Comprehension membangun list/dict dalam satu baris. f-string menyisipkan nilai ke teks.
+jelas: `data_by_date`, `clouds_by_date`, `rgb_imgs`, dan `hot_results` semuanya berkunci tanggal.
+kenapa: Kunci tanggal lebih aman daripada indeks angka: `rgb_imgs[end_date]` tidak mungkin salah tanggal.
+@B3 Slicing, Cropping, dan Stacking
+loc: 6:31-33
+konsep: `a[y0:y1, x0:x1]` mengambil jendela persegi. `np.stack` dan `column_stack` menggabungkan array.
+jelas: Jendela 200 × 200 px di sekitar kawah dipotong untuk zoom; tiga kanal ditumpuk menjadi citra RGB.
+kenapa: Cropping memusatkan perhatian pada ROI (Region of Interest) tanpa mengubah data asli.
+@B4 Masker Boolean dan Operator Logika
+loc: 2:40-42
+konsep: Masker adalah citra berisi `True`/`False`. `&` berarti DAN, `~` berarti BUKAN, diterapkan per piksel.
+jelas: Awan, vegetasi awal, kerusakan, dan piksel panas semuanya berbentuk masker.
+kenapa: Masker adalah citra biner, masukan langsung untuk morfologi dan labeling.
+@B5 Vektorisasi dan Boolean/Fancy Indexing
+loc: 10:6-10
+konsep: Operasi NumPy berlaku ke seluruh elemen sekaligus. `a[masker]` mengambil elemen terpilih; `a[baris, kolom]` mengambil titik tertentu.
+jelas: Dipakai untuk mengambil nilai ΔNDVI bervegetasi, mewarnai overlay, dan mengambil fitur di 150 titik.
+kenapa: Jauh lebih cepat daripada dua loop bersarang pada jutaan piksel, dan kodenya lebih pendek.
+@B6 Epsilon untuk Menghindari Bagi Nol
+loc: 4:2-7
+konsep: Konstanta sangat kecil ditambahkan ke penyebut.
+rumus: hasil = a / (b + ε),  ε = 10⁻⁶
+jelas: Dipakai pada NDVI, rasio B12/B11, dan kekompakan.
+kenapa: Piksel tanpa data bisa bernilai 0 di kedua kanal dan menghasilkan `NaN` atau `inf` yang menular ke statistik.
+@B7 Membaca dan Menulis Berkas (with, JSON, CSV)
+loc: 4:59-62
+konsep: `with open(...)` menutup berkas otomatis. `json` membaca struktur data; `csv` menulis tabel.
+jelas: Metadata dibaca dari JSON; tiga CSV ditulis ke folder `hasil/`.
+kenapa: Hasil yang disimpan sebagai berkas bisa diperiksa dan dipakai di laporan tanpa menjalankan ulang.
+@C1 Cloud Masking dengan SCL
+loc: 2:18-36
+konsep: Scene Classification Layer memberi label kelas tiap piksel. Piksel awan dan bayangan dikeluarkan dari analisis.
+rumus: awan = dilasi(SCL ∈ {0, 3, 8, 9, 10}, cakram 10 px)
+jelas: Awan/bayangan asli di AOI: 10,02%, 6,80%, 30,10%, 33,37%. Setelah diperlebar 100 m: 15,29%, 12,47%, 39,76%, 45,91%.
+kenapa: Awan menutup tanah dan menurunkan NDVI secara palsu. Keterbatasannya: SCL tidak sempurna, asap tipis bisa lolos, dan sebagian piksel kawah panas ditandai awan.
+@C2 Persentil dan Contrast Stretching
+loc: 2:56-62
+konsep: Peningkatan kontras dengan memetakan rentang nilai tertentu ke rentang tampilan penuh.
+rumus: g = clip((f − P₂) / (P₉₈ − P₂), 0, 1)
+jelas: Diterapkan per kanal pada komposit RGB dan SWIR.
+kenapa: Hanya untuk tampilan. Analisis NDVI dan SWIR tetap memakai nilai reflektans asli, bukan hasil stretch.
+@C3 Komposit Warna True-Color dan False-Color
+loc: 2:65-66
+konsep: Tiga kanal dipetakan ke R, G, B layar. True-Color meniru mata; False-Color menampakkan informasi yang tidak terlihat.
+rumus: True = (B04, B03, B02);  SWIR = (B12, B08, B04)
+jelas: Pada komposit SWIR, hutan tampak hijau, lahan terbuka ungu/cokelat, sumber panas merah–kuning.
+kenapa: Anomali panas tidak kelihatan pada True-Color.
+@C4 Visualisasi: Subplot, Colormap, Colorbar, Overlay
+loc: 4:91-95
+konsep: Colormap memetakan angka ke warna, `NaN` dibiarkan kosong, overlay menumpuk masker di atas citra.
+jelas: Empat gambar hasil (`01`–`04`) dibuat dengan matplotlib.
+kenapa: Segmentasi harus bisa diperiksa mata, tidak cukup dengan angka luas.
+@C5 Dilasi Masker Awan
+loc: 2:19-24
+konsep: Masker awan diperluas beberapa piksel ke segala arah agar tepi awan ikut terbuang.
+rumus: A ⊕ B, B = cakram r = 10 px
+jelas: Cakram berjari-jari 10 piksel = 100 m. Luas November: 731,8 ha tanpa pelebaran, 405,4 ha dengan 100 m.
+kenapa: Tepi awan dan kabut tipis menurunkan NDVI dan terbaca sebagai kerusakan.
+@C6 Eksplorasi Data: Statistik dan Histogram
+loc: 3:8-16
+konsep: Ringkasan angka dan sebaran nilai tiap kanal sebelum metode dipilih.
+jelas: Persentil 2 B04 naik dari 0,0171 (April) ke 0,0476 (26 Oktober), tanda kabut atau abu.
+kenapa: Data diperiksa dulu agar angka hasil tidak salah dibaca.
+@D1 NDVI (Normalized Difference Vegetation Index)
+loc: 4:5-7
+konsep: Indeks kehijauan dari kontras kanal inframerah dekat dan merah.
+rumus: NDVI = (B08 − B04) / (B08 + B04),  rentang −1 sampai 1
+jelas: Rerata NDVI piksel cerah: 0,8003 → 0,7380 → 0,5785 → 0,7537. Angka 26 Oktober ikut dipengaruhi kabut atau abu di atmosfer.
+kenapa: Bentuk rasio ternormalisasi mengurangi pengaruh perbedaan pencahayaan antar tanggal dan antar lereng.
+@D2 ΔNDVI dan Change Detection
+loc: 4:18-18
+konsep: Deteksi perubahan dengan mengurangkan dua citra yang sudah teregistrasi.
+rumus: ΔNDVI = NDVI_pra − NDVI_pasca  (positif = vegetasi berkurang)
+jelas: Pra = 26 April 2026. Tiap tanggal dibandingkan terhadap baseline ini.
+kenapa: NDVI satu tanggal tidak bisa membedakan lahan yang memang gundul dengan yang baru rusak. Catatan: penurunan NDVI tidak membuktikan penyebabnya abu; awan tipis atau pembukaan lahan juga menurunkannya.
+@D3 Thresholding (Global dan Multi-Syarat)
+loc: 4:38-40
+konsep: Segmentasi dengan ambang: piksel masuk objek bila nilainya melewati T.
+rumus: g(r, c) = 1 jika f(r, c) > T, selain itu 0
+jelas: Kerusakan = cerah DAN NDVI awal > 0,35 DAN ΔNDVI > 0,2397.
+kenapa: Sederhana, cepat, dan setiap keputusannya bisa dijelaskan.
+@D4 Metode Otsu
+loc: 4:20-24
+konsep: Memilih ambang otomatis dari histogram dengan memaksimalkan varians antar kelas (setara meminimalkan varians dalam kelas).
+rumus: T* = argmax ω₀(T) · ω₁(T) · (μ₀(T) − μ₁(T))²
+jelas: ω adalah proporsi piksel tiap kelas dan μ rerata tiap kelas. Masukannya hanya ΔNDVI > 0,05 pada vegetasi pasangan April–November; hasilnya 0,2397 dan dipakai untuk semua tanggal. Versi buatan sendiri (Sel 5) memberi angka yang sama.
+kenapa: Ambang berasal dari data, bukan tebakan. Otsu paling baik bila histogram punya dua puncak; bila tidak, hasilnya perlu diuji, seperti pada uji sensitivitas.
+@D5 Rasio Kanal dan Deteksi Anomali Panas SWIR
+loc: 6:13-13
+konsep: Benda panas memancarkan radiasi sendiri. Pada ratusan derajat Celsius, sinyalnya terlihat di SWIR, lebih kuat pada B12 daripada B11.
+rumus: panas = (jarak kawah ≤ 1 km) ∧ (B12 > 0,45) ∧ (B12/B11 > 1,15) ∧ (B04 < 0,35)
+jelas: Jumlah piksel panas: 126, 20, 116, 60. Pada April, sebelum fase puncak, kawah sudah memancarkan panas.
+kenapa: Satu ambang B12 saja bisa terkecoh awan terang; rasio dan B04 memperketatnya. Ini indikator anomali, bukan pengukuran suhu.
+@D6 Centroid dan ROI Zoom
+loc: 6:20-23
+konsep: Centroid adalah rerata koordinat piksel objek.
+rumus: (ȳ, x̄) = (Σr / n, Σc / n)
+jelas: Centroid anomali empat tanggal dirata-ratakan menjadi pusat jendela 2 × 2 km, yaitu (683, 907).
+kenapa: Jendela ditentukan otomatis dari data dan sama untuk semua tanggal.
+@D7 Structuring Element
+loc: 4:28-28
+konsep: Pola kecil yang digeser ke seluruh citra pada operasi morfologi; bentuk dan ukurannya menentukan struktur yang dihapus atau diisi.
+rumus: disk(2) = {(i, j) : i² + j² ≤ 4}, 13 piksel
+jelas: Jari-jari 2 piksel ≈ 20 m.
+kenapa: Terlalu kecil: derau tersisa. Terlalu besar: bercak sempit seperti alur di lereng ikut hilang.
+@D8 Erosi dan Dilasi
+loc: 4:41-41
+konsep: Dua operasi dasar morfologi. Erosi menyusutkan objek; dilasi memperluas objek.
+rumus: A ⊖ B = {z : B_z ⊆ A};  A ⊕ B = {z : B̂_z ∩ A ≠ ∅}
+jelas: Tidak dipanggil langsung, tetapi menjadi penyusun `opening` dan `closing`.
+kenapa: Memahami keduanya adalah syarat menjelaskan opening dan closing.
+@D9 Opening dan Closing
+loc: 4:41-41
+konsep: Opening = erosi lalu dilasi. Closing = dilasi lalu erosi.
+rumus: A ∘ B = (A ⊖ B) ⊕ B;  A • B = (A ⊕ B) ⊖ B
+jelas: Masker mentah dibuka dulu (buang bintik), baru ditutup (isi celah). Luas November turun dari 614,13 ha mentah menjadi 405,39 ha setelah morfologi dan filter luas.
+kenapa: Ukuran objek besar relatif terjaga, berbeda dengan erosi atau dilasi saja.
+@D10 Connected Component Labeling dan Konektivitas
+loc: 4:43-43
+konsep: Memberi label yang sama pada piksel objek yang saling terhubung.
+rumus: connectivity=1: 4-tetangga;  connectivity=2: 8-tetangga
+jelas: Dipakai di Sel 4 dan 5 untuk menyaring dan menghitung bercak, di Sel 7 untuk mengukur, dan di Sel 8 sebagai dasar tekstur dan kontur.
+kenapa: Mengubah masker piksel menjadi daftar objek yang bisa diukur satu per satu.
+@D11 Area Filtering
+loc: 4:44-49
+konsep: Membuang objek yang luasnya di bawah batas minimum.
+jelas: Batas 25 piksel (≈ 0,25 ha).
+kenapa: Menekan kesalahan positif kecil. Konsekuensinya: kerusakan nyata yang kecil ikut terbuang (sumber false negative).
+@D12 Region Growing (Hysteresis Thresholding)
+loc: 5:35-37
+konsep: Dua ambang: piksel kuat menjadi benih, piksel lemah diterima bila tersambung ke benih.
+rumus: benih: ΔNDVI > 0,40; tumbuh selama ΔNDVI > 0,15
+jelas: Ambang 0,15 dan 0,40. Hasil 1.052,38 ha (303 bercak), IoU dengan Otsu 38,04%.
+kenapa: Pembanding berbasis wilayah terhadap ambang tunggal.
+@D13 Uji Sensitivitas Parameter
+loc: 5:66-83
+konsep: Satu parameter diubah, yang lain tetap, lalu dilihat perubahan hasilnya.
+jelas: Ambang 0,15 → 1.128,29 ha; 0,35 → 159,14 ha. Radius 1 → 485,40 ha; 3 → 321,88 ha.
+kenapa: Angka luas tidak tunggal; rentangnya perlu dilaporkan.
+@D14 Pembatasan Radius Kawah
+loc: 2:49-54
+konsep: Masker jarak: hanya piksel dalam radius tertentu dari suatu titik yang diproses.
+rumus: √((y − y₀)² + (x − x₀)²) × 10 m ≤ 1.000 m
+jelas: Kawah di (684, 900); radius 1 km = 100 piksel.
+kenapa: Anomali panas vulkanik dicari di kawah, bukan di seluruh AOI.
+@E1 Region Properties dan Luas
+loc: 7:3-7
+konsep: Deskriptor yang diukur dari tiap region berlabel.
+jelas: `regionprops` menyediakan `area`, `perimeter`, `eccentricity`, `centroid`, `intensity_mean`.
+kenapa: Fitur meringkas bentuk ribuan piksel menjadi beberapa angka yang bisa dibandingkan.
+@E2 Keliling dan Kekompakan
+loc: 7:19-21
+konsep: Keliling adalah panjang batas region; kekompakan mengukur kedekatan bentuk dengan lingkaran.
+rumus: C = 4π · A / P²
+jelas: Dua bercak utama: C = 0,126 dan 0,351. Yang pertama sangat tidak beraturan.
+kenapa: Kerusakan yang mengikuti alur lereng berbentuk memanjang atau bercabang. Keliling dari citra raster hanyalah taksiran dan bergantung pada resolusi.
+@E3 Eksentrisitas, Centroid, dan Intensitas Rerata
+loc: 7:22-22
+konsep: Eksentrisitas adalah sifat elips yang bermomen sama dengan region: 0 lingkaran, mendekati 1 sangat memanjang.
+rumus: e = √(1 − (b/a)²),  a = sumbu mayor, b = sumbu minor
+jelas: Dua bercak utama: e = 0,911 dan 0,902 (sangat memanjang). `intensity_mean` = rerata ΔNDVI bercak (0,3441 dan 0,3581).
+kenapa: Melengkapi luas dengan informasi arah pemanjangan dan tingkat keparahan.
+@E4 Analisis Time Series Multitemporal
+loc: 4:33-37
+konsep: Mengulang pengukuran yang sama pada beberapa waktu untuk melihat tren.
+jelas: Luas rusak bersih: 3.944,37 → 5.003,94 → 405,39 ha. Tiap tanggal memakai masker awan pasangannya sendiri. Pada area bersama keempat tanggal: 1.369,11 → 2.996,46 → 106,57 ha.
+kenapa: Polanya sama (puncak di Oktober), tetapi angka absolutnya sangat bergantung pada wilayah yang dihitung. Sebutkan masker yang dipakai setiap kali mengutip luas.
+@E5 Tekstur GLCM
+loc: 8:11-28
+konsep: Gray Level Co-occurrence Matrix menghitung seberapa sering pasangan tingkat keabuan muncul bertetangga.
+rumus: kontras = Σ (i − j)² P(i, j)
+jelas: 32 level dari B08, jarak 1 piksel, empat arah. Cocok dengan scikit-image pada 197/197 bercak.
+kenapa: Dua bercak bisa sama luas tetapi beda tekstur.
+@E6 Kode Rantai Freeman
+loc: 8:31-56
+konsep: Batas objek ditulis sebagai urutan arah 0–7 dari satu piksel ke piksel berikutnya.
+rumus: panjang = n_genap + √2 · n_ganjil
+jelas: Panjang kontur cocok dengan OpenCV pada 197/197 bercak.
+kenapa: Representasi bentuk yang ringkas dan bisa dihitung sendiri.
+@E7 Peta Hasil (Legenda, Skala, Koordinat)
+loc: 9:5-33
+konsep: Peta memuat legenda, skala, arah utara, dan sistem koordinat.
+jelas: Koordinat UTM 52N dalam kilometer; area tak teramati dipucatkan.
+kenapa: Hasil harus bisa ditempatkan di dunia nyata.
+@F1 Ground Truth, Baseline, dan Sampling
+loc: 10:6-16
+konsep: Data acuan berlabel untuk menguji hasil. Sampling berstrata mengambil jumlah tertentu dari tiap kelas.
+jelas: 75 rusak dan 75 aman, diambil acak dan diberi label otomatis oleh aturan NDVI. Bukan survei lapangan dan bukan interpretasi visual.
+kenapa: Zona kawah berbahaya untuk dikunjungi. Sebut ini "titik acuan otomatis"; brief meminta interpretasi visual atau digitasi manual, jadi ini dicatat sebagai keterbatasan.
+@F2 Random Seed dan Reproducibility
+loc: 10:2-2
+konsep: Seed menetapkan urutan bilangan acak.
+jelas: Seed 2026 dipakai untuk sampling, pembagian fold, Random Forest, dan SVM.
+kenapa: Siapa pun yang menjalankan ulang memperoleh titik dan angka yang sama.
+@F3 Confusion Matrix
+loc: 10:30-33
+konsep: Tabel silang label acuan dan prediksi.
+rumus: [[TN, FP], [FN, TP]] = [[75, 0], [13, 62]]
+jelas: FN = 13: titik acuan rusak yang tidak ada pada masker akhir.
+kenapa: Menunjukkan jenis kesalahan, tidak hanya jumlahnya.
+@F4 Accuracy, Precision, Recall, F1-Score
+loc: 10:35-38
+konsep: Ringkasan kinerja klasifikasi biner.
+rumus: Acc = (TP+TN)/N;  P = TP/(TP+FP);  R = TP/(TP+FN);  F1 = 2PR/(P+R)
+jelas: 91,33%; 100,00%; 82,67%; 90,51%.
+kenapa: Precision menjawab "yang ditandai rusak, berapa yang benar", recall menjawab "yang rusak, berapa yang ditemukan".
+@F5 IoU (Intersection over Union)
+loc: 10:40-40
+konsep: Tumpang tindih antara prediksi dan acuan.
+rumus: IoU = TP / (TP + FP + FN)
+jelas: 62 / (62 + 0 + 13) = 82,67%. Dihitung pada 150 titik, bukan pada seluruh area.
+kenapa: Metrik standar segmentasi; tidak terbantu oleh banyaknya true negative.
+@F6 Matriks Fitur untuk Machine Learning
+loc: 11:11-15
+konsep: Tiap baris adalah satu sampel, tiap kolom satu fitur.
+rumus: X ∈ ℝ^(150 × 12)
+jelas: Reflektans 6 kanal sebelum dan sesudah.
+kenapa: Klasifikasi per piksel membutuhkan vektor angka dengan susunan yang sama untuk tiap titik.
+@F7 Random Forest
+loc: 11:23-23
+konsep: Kumpulan pohon keputusan yang dilatih pada sampel dan subset fitur acak; kelas ditentukan dari suara gabungan (Breiman, 2001).
+jelas: 200 pohon, `random_state=2026`.
+kenapa: Tahan terhadap skala fitur dan overfitting satu pohon.
+@F8 SVM Kernel RBF dan Standardisasi
+loc: 11:25-25
+konsep: SVM mencari batas dengan margin terlebar; kernel RBF memungkinkan batas tidak linear (Cortes & Vapnik, 1995).
+rumus: z = (x − μ) / σ;  K(x, x′) = exp(−γ‖x − x′‖²)
+jelas: `make_pipeline(StandardScaler(), SVC(...))`.
+kenapa: SVM berbasis jarak, sehingga fitur perlu diskalakan setara.
+@F9 Stratified K-Fold Cross-Validation
+loc: 11:17-17
+konsep: Data dibagi k bagian berproporsi kelas sama; bergantian satu untuk uji, sisanya latih.
+jelas: k = 5; tiap fold menguji 30 titik.
+kenapa: Dengan hanya 150 titik, satu kali pembagian latih–uji terlalu bergantung pada keberuntungan.
+@F10 Data Leakage dan Evaluasi Sirkular
+loc: 10:6-7
+konsep: Evaluasi sirkular terjadi bila label acuan dibuat dari informasi yang sama dengan yang dipakai metode yang diuji. Hasilnya terlalu optimistis.
+jelas: Label dibuat dari NDVI. Metode ambang memakai ΔNDVI yang sama, dan fitur ML memuat B04 serta B08. FP = 0 hampir pasti terjadi karena titik aman punya |ΔNDVI| < 0,10, jauh di bawah ambang 0,2397.
+kenapa: Precision 100% dan akurasi 99–100% hanya mengukur konsistensi internal, bukan ketepatan di lapangan. Acuan independen (interpretasi manual oleh orang yang tidak melihat NDVI) dibutuhkan untuk mengukur ketepatan.
+@F11 Validasi Silang per Blok Wilayah
+loc: 12:33-39
+konsep: Sampel yang berdekatan dikelompokkan, dan satu kelompok tidak boleh ada di latih dan uji sekaligus.
+jelas: Blok 2 × 2 km, 52 blok, 5 lipatan. RF 100%, SVM 99,33%.
+kenapa: Piksel bertetangga saling mirip (autokorelasi spasial).
