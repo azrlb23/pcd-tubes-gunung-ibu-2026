@@ -6,3 +6,5 @@ __pycache__/
 
 # lembar label dibuat ulang dengan label/buat_lembar.py
 label/lembar_label.html
+label/lembar_digitasi.html
+HANDOFF.md

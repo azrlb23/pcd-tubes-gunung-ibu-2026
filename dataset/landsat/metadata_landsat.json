@@ -1,0 +1,30 @@
+[
+  {
+    "pasangan_sentinel": "2026-04-26",
+    "id_produk": "LC09_L2SP_110059_20260427_02_T1",
+    "waktu_utc": "2026-04-27T01:43:39",
+    "misi": "landsat-9",
+    "awan_scene_pct": 3.54
+  },
+  {
+    "pasangan_sentinel": "2026-08-02",
+    "id_produk": "LC09_L2SP_110059_20260801_02_T1",
+    "waktu_utc": "2026-08-01T01:43:43",
+    "misi": "landsat-9",
+    "awan_scene_pct": 11.11
+  },
+  {
+    "pasangan_sentinel": "2026-10-26",
+    "id_produk": "LC09_L2SP_110059_20261020_02_T1",
+    "waktu_utc": "2026-10-20T01:44:03",
+    "misi": "landsat-9",
+    "awan_scene_pct": 3.5
+  },
+  {
+    "pasangan_sentinel": "2026-11-25",
+    "id_produk": "LC08_L2SP_110059_20261129_02_T1",
+    "waktu_utc": "2026-11-29T01:44:03",
+    "misi": "landsat-8",
+    "awan_scene_pct": 6.94
+  }
+]

@@ -7,7 +7,7 @@ Repositori ini memuat alur pengolahan citra penginderaan jauh untuk Tugas Besar 
 | No | Nama | NIM | Peran |
 |---:|---|---|---|
 | 1 | Mochammad Azriel Albian Putra | 11241045 | Akuisisi & validasi GeoTIFF, *pipeline* pra-pemrosesan dan segmentasi Python |
-| 2 | Nabilah Al Fadiyah | 11241067 | Ekstraksi fitur, perhitungan metrik, dan pelabelan visual 150 titik (belum dikerjakan; titik saat ini otomatis) |
+| 2 | Nabilah Al Fadiyah | 11241067 | Ekstraksi fitur, perhitungan metrik, dan evaluasi *baseline* (Putaran 3: 146 titik visual, 1 penilai) |
 | 3 | Juan Resq Sukardi | 11231033 | Dokumentasi metadata *scene*, visualisasi peta tematik, dan penyusunan laporan |
 
 ## Latar Belakang dan Pertanyaan Penelitian
@@ -23,6 +23,10 @@ Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 ## Wilayah Kajian dan Data Citra
 
 Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $17,5 \times 15,2\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
+
+![Peta Lokasi AOI Gunung Ibu](hasil/12_peta_aoi.png)
+
+*Atribusi: Contains modified Copernicus Sentinel data 2026.*
 
 ### Tabel Metadata Scene
 
@@ -51,7 +55,31 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
 | `2026-10-26` | 116 (1,16) | 0,2397 | 1,4597 | 8,266 |
 | `2026-11-25` | 60 (0,60) | 0,3162 | 1,3278 | 4,644 |
 
-3. **Evaluasi *Baseline* 150 Titik:** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik vegetasi stabil menghasilkan matriks kebingungan `TP = 62`, `FP = 0`, `TN = 75`, `FN = 13`, dengan **Accuracy 91,33%**, **Precision 100,00%**, **Recall 82,67%**, **F1-Score 90,51%**, dan **IoU 82,67%**. Sebagai pembanding opsional *Machine Learning* (5-Fold Stratified CV pada 12 fitur reflektans pra & pasca-erupsi), **Random Forest** (Breiman, 2001) dan **SVM RBF** (Cortes & Vapnik, 1995) mencapai **Accuracy 100,00%** dan **99,33%** (keduanya sirkular karena label dibuat dari kanal yang menjadi fitur).
+3. **Evaluasi *Baseline* (Otomatis & Validasi Visual Putaran 3):**
+   - **Uji Konsistensi Internal (150 Titik Otomatis — Sirkular):** Pengujian masker akhir (`2026-11-25` vs `2026-04-26`) terhadap 75 titik kerusakan kuat dan 75 titik stabil menghasilkan `TP = 62, FP = 0, TN = 75, FN = 13` (**Accuracy 91,33%**, **Precision 100,00%**, **Recall 82,67%**, **F1-Score 90,51%**, **IoU 82,67%**). Pembanding ML (5-Fold CV per blok): **Random Forest** `100,00%` dan **SVM RBF** `99,33%` (sirkular karena label dibuat dari kanal yang sama).
+   - **Validasi Visual Putaran 3 (146 Titik Valid, 4 Ragu; 1 Penilai setelah melihat contoh program):** Terdiri dari 53 titik terdampak dan 93 titik aman. Pada evaluasi per titik, **Otsu** memperoleh `TP = 27, FP = 44, TN = 49, FN = 26` (**Accuracy 52,05%**, **Precision 38,03%**, **Recall 50,94%**, **IoU 27,84%**; berbobot luas: Accuracy `64,44%`), sedangkan **Region Growing** memperoleh `TP = 28, FP = 44, TN = 49, FN = 25` (**Accuracy 52,74%**, **Precision 38,89%**, **Recall 52,83%**, **IoU 28,87%**; berbobot luas: Accuracy `65,73%`). Sebagian dari `44 FP` dipengaruhi ketidakpastian interpretasi visual pada area kecokelatan di resolusi 10 m tanpa verifikasi lapangan.
+
+### Pembanding Sensor Kedua (Landsat 8/9)
+
+Untuk memeriksa konsistensi hasil Sentinel-2 terhadap sensor independen, dilakukan perbandingan pada grid 30 m di area bebas awan bersama menggunakan skrip [`skrip/pembanding_landsat.py`](skrip/pembanding_landsat.py) (tanpa morfologi):
+
+| Pasangan Tanggal (Sentinel-2 / Landsat) | Turun S2 (ha) | Turun LS (ha) | IoU | Area Bersama |
+|---|---:|---:|---:|---:|
+| `2026-08-02` / `2026-08-01` (LC09) | 3.650,02 | 2.601,62 | 65,28% | 54,64% |
+| `2026-10-26` / `2026-10-20` (LC09) | 3.856,32 | 897,98 | 21,32% | 32,15% |
+| `2026-11-25` / `2026-11-29` (LC08) | 341,70 | 71,97 | 15,09% | 26,14% |
+
+**Temuan penting:** Lonjakan "puncak" `2026-10-26` di Sentinel-2 **tidak dikonfirmasi** oleh Landsat (`897,98 ha`, IoU `21,32%`), yang mengindikasikan angka Oktober Sentinel-2 kemungkinan *overestimate* akibat kabut/abu tipis (selain selisih waktu akuisisi 6 hari).
+
+![Pembanding Sentinel-2 vs Landsat 8/9](hasil/11_pembanding_landsat.png)
+
+*Atribusi: Contains modified Copernicus Sentinel data 2026 · Landsat imagery courtesy of the U.S. Geological Survey.*
+
+### Kaitan Hasil dengan Isu Nyata (Tahap 7)
+
+1. **Aktivitas Kawah Persisten:** Deteksi anomali panas SWIR yang terus muncul pada keempat tanggal (`126`, `20`, `116`, dan `60` piksel dalam radius 1 km) sejalan dengan status aktivitas menerus Gunung Ibu pada **Level II (Waspada)** sepanjang tahun 2026 menurut PVMBG.
+2. **Puncak Aktivitas Oktober 2026:** Peningkatan luas penurunan NDVI pada `2026-10-26` bertepatan dengan periode intensitas erupsi tinggi (34 erupsi dalam sepekan hingga 22 Oktober 2026), meski pembanding Landsat menunjukkan besarnya angka pada citra Sentinel-2 Oktober turut dipengaruhi kondisi atmosfer/kabut.
+3. **Kesesuaian Pemantauan Jarak Jauh:** Karena puncak kawah berada dalam zona bahaya PVMBG yang tertutup bagi survei lapangan langsung, citra multispektral terbuka (Sentinel-2 L2A & Landsat 8/9) memberikan pemantauan kuantitatif berkala yang aman sekaligus tetap menjelaskan keterbatasan atmosfer dan ketiadaan *ground-truth* lapangan.
 
 ### Visualisasi Hasil
 
@@ -84,12 +112,20 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
 │   ├── 08_prapemrosesan_sebelum_sesudah.png
 │   ├── 09_perbandingan_segmentasi.png
 │   ├── 10_peta_hasil.png
+│   ├── 11_pembanding_landsat.png               # Perbandingan Sentinel-2 vs Landsat 8/9
+│   ├── 12_peta_aoi.png                          # Peta lokasi AOI Gunung Ibu
 │   ├── statistik_kanal.csv
 │   ├── sensitivitas_parameter.csv
 │   ├── fitur_tekstur_kontur.csv
+│   ├── pembanding_landsat.csv                   # Metrik luas & IoU Sentinel-2 vs Landsat
 │   ├── baseline_150_titik.csv                   # Koordinat dan nilai spektral 150 titik evaluasi
 │   ├── fitur_bercak_kerusakan.csv               # Tabel fitur geometri 197 bercak terdampak
 │   └── ringkasan_4_tanggal.csv                  # Ringkasan metrik NDVI, kerusakan, 4 tanggal
+├── skrip/
+│   ├── pembanding_landsat.py                    # Perbandingan sensor kedua Landsat 8/9
+│   ├── peta_aoi.py                              # Generator peta lokasi AOI (12_peta_aoi.png)
+│   └── unduh_landsat.py                         # Pengunduh data Landsat dari Planetary Computer
+├── dataset/landsat/                             # Citra pembanding Landsat 8/9 (30 m)
 ├── requirements.txt                             # Daftar pustaka Python yang diperlukan
 └── README.md
 ```
@@ -101,6 +137,11 @@ Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \ti
    pip install -r requirements.txt
    ```
 2. Buka dan jalankan sel secara berurutan pada [`Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb`](Tubes_PCD_Kel11_Erupsi_Gunung_Ibu.ipynb). Seluruh keluaran grafik dan berkas CSV akan ditulis ulang ke dalam folder `hasil/`.
+3. Untuk menjalankan skrip pembanding Landsat 8/9 dan generator peta AOI dari akar proyek:
+   ```bash
+   python skrip/pembanding_landsat.py
+   python skrip/peta_aoi.py
+   ```
 
 ## Rujukan
 
@@ -124,8 +165,8 @@ Pelabelan komponen terhubung (*connected components*) dilakukan pada masker keru
   * **Bercak 2:** `64,99 ha` | Keliling `4.821,4 m` | Kekompakan `0,351` | Eksentrisitas `0,902` | Rerata ΔNDVI `0,3581` (di tepi awan)
 * **Catatan:** Bentuk bercak tidak membuktikan penyebabnya.
 
-### 2. Validasi Kuantitatif (Baseline 150 Titik)
-Evaluasi masker segmentasi akhir (Otsu `0,2397` + pembersihan morfologi) dilakukan terhadap **150 titik acuan terstratifikasi** yang dilabeli otomatis dengan aturan ambang NDVI pada citra Sentinel-2 L2A (terdiri dari **75 titik kerusakan vegetasi kuat** dan **75 titik vegetasi stabil**). Survei lapangan langsung tidak dilakukan karena area puncak berada di dalam radius kawasan rawan bencana PVMBG.
+### 2. Validasi Kuantitatif (Otomatis & Visual Putaran 3)
+* **Uji Konsistensi Internal (150 Titik Otomatis):** Titik acuan terstratifikasi dibuat otomatis dengan aturan ambang NDVI pada citra Sentinel-2 L2A (`75` rusak kuat, `75` stabil). Karena label memakai kanal yang sama dengan metode, angka berikut bersifat sirkular dan hanya mengukur konsistensi internal.
 
 | Metrik Evaluasi | Segmentasi Otsu + Morfologi | Pembanding ML (Random Forest & SVM RBF) |
 | :--- | :---: | :---: |
@@ -136,9 +177,16 @@ Evaluasi masker segmentasi akhir (Otsu `0,2397` + pembersihan morfologi) dilakuk
 | **F1-Score** | `90,51%` | RF `100,00%`; SVM `99,34%` |
 | **IoU** | `82,67%` | — |
 
+* **Validasi Visual Putaran 3 (146 Titik Valid, 4 Ragu; 1 Penilai):** Pelabelan dilakukan secara visual setelah melihat contoh keputusan program (`53` terdampak, `93` aman).
+
+| Metode | TP / FP / TN / FN | Accuracy | Precision | Recall | IoU | Accuracy Berbobot Luas |
+|---|---|---:|---:|---:|---:|---:|
+| **Otsu** | `27 / 44 / 49 / 26` | `52,05%` | `38,03%` | `50,94%` | `27,84%` | `64,44%` |
+| **Region Growing** | `28 / 44 / 49 / 25` | `52,74%` | `38,89%` | `52,83%` | `28,87%` | `65,73%` |
+
 ### 3. Analisis Galat & Pembanding Machine Learning
-* **Analisis Segmentasi Otsu + Morfologi:** Evaluasi ini bersifat sirkular karena label acuan dibuat dari NDVI yang sama dengan yang dipakai segmentasi, sehingga *Precision* `100,00%` (`FP = 0`) tidak membuktikan efektivitas morfologi maupun ketepatan di lapangan. Sebanyak `13` titik *False Negative* (`FN`) lolos ambang ΔNDVI tetapi hilang pada tahap *opening*, *closing*, dan penyaringan luas minimum.
-* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menunjukkan model **Random Forest** dan **SVM RBF** mencapai *Accuracy* `100,00%` dan `99,33%`.
+* **Analisis Validasi Visual & Otsu:** Sebanyak `44` *False Positive* (`FP`) muncul karena sebagian area kecokelatan atau kabut tipis terdeteksi oleh ambang ΔNDVI, sedangkan pada interpretasi visual resolusi `10 m` penilai cenderung konservatif memberi label aman karena ragu. Sebanyak `26` *False Negative* (`FN`) terjadi pada bercak kecil atau perubahan yang belum melampaui ambang Otsu/filter `< 0,25 ha`.
+* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* per blok wilayah pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menunjukkan **Random Forest** dan **SVM RBF** mencapai *Accuracy* `100,00%` dan `99,33%` pada titik acuan otomatis.
 
 ## Pelengkap Tujuh Tahap
 
@@ -148,8 +196,8 @@ Evaluasi masker segmentasi akhir (Otsu `0,2397` + pembersihan morfologi) dilakuk
 | Prapemrosesan | Citra sebelum dan sesudah | `08_prapemrosesan_sebelum_sesudah.png` |
 | Segmentasi | Metode kedua (region growing), Otsu buatan sendiri, uji sensitivitas | `09_perbandingan_segmentasi.png`, `sensitivitas_parameter.csv` |
 | Fitur dan representasi | GLCM dan kode rantai buatan sendiri, peta berlegenda dan berskala | `fitur_tekstur_kontur.csv`, `10_peta_hasil.png` |
-| Analisis | Penelusuran galat, validasi ML per blok 2 km, klaim–bukti–batasan | di notebook (Bagian 5C dan 7) |
+| Analisis | Penelusuran galat, validasi visual Putaran 3 (146 titik), pembanding Landsat 8/9, validasi ML per blok 2 km, klaim–bukti–batasan, kaitan isu | di notebook & `skrip/pembanding_landsat.py` |
 
-Luas utama tetap memakai Otsu (405,39 ha pada 25 November). Region growing memberi 1.052,38 ha, dengan IoU antar-masker 38,04%. Titik acuan masih otomatis dan belum dilabeli secara visual.
+Luas utama tetap memakai Otsu (`405,39 ha` pada 25 November). Region growing memberi `1.052,38 ha`, dengan IoU antar-masker `38,04%`. Validasi visual Putaran 3 mencatat **146 titik valid** (`52,05%` akurasi per titik, `64,44%` berbobot luas, `1` penilai).
 
 Lingkungan uji: Python 3.12, NumPy 2.5, OpenCV 5.0, scikit-image 0.26, rasterio 1.5, matplotlib 3.11, scikit-learn 1.9. Benih acak: 2026.
