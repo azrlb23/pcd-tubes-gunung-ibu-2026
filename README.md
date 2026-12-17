@@ -24,12 +24,18 @@ Tiga pertanyaan terukur yang dijawab dalam proyek ini adalah sebagai berikut.
 
 Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koordinat 1,488° LU dan 127,630° BT. Batas poligon disimpan di [`aoi_gunung_ibu.geojson`](aoi_gunung_ibu.geojson) dengan cakupan $1517 \times 1750$ piksel pada resolusi spasial 10 m (sekitar $15,2 \times 17,5\text{ km}$, proyeksi `EPSG:32652` / WGS 84 UTM Zone 52N). Seluruh pengolahan memakai berkas GeoTIFF mentah bertipe `float32` dari Copernicus Data Space Ecosystem untuk empat waktu akuisisi berurutan.
 
+### Tabel Metadata Scene
+
+Label fase berikut mengikuti [`dataset/metadata_scene.json`](dataset/metadata_scene.json), sumber metadata resmi yang juga dipakai dan dicetak langsung oleh Bagian 0 notebook.
+
 | Peran / Fase | Misi & Level | ID Produk | Waktu Akuisisi (UTC) | Awan Scene / AOI | Kanal |
 |---|---|---|---|---|---|
-| 1. Pra-Erupsi (*Baseline*) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
-| 2. Fase Erupsi Awal | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
-| 3. Puncak Dampak | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
-| 4. Pasca-Erupsi / Pemulihan | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
+| 1. Baseline Awal (Sebelum Erupsi) | Sentinel-2A L2A | `S2A_MSIL2A_20260426T015641_N0512_R117_T52NCG_20260426T045812.SAFE` | `2026-04-26 01:57:25` | 2,91% / 10,02% | B02, B03, B04, B08, B11, B12, SCL |
+| 2. Pertengahan Tahun (Pra-Agustus) | Sentinel-2C L2A | `S2C_MSIL2A_20260802T015401_N0512_R117_T52NCG_20260802T053713.SAFE` | `2026-08-02 01:57:10` | 2,91% / 6,8% | B02, B03, B04, B08, B11, B12, SCL |
+| 3. Puncak Erupsi Oktober 2026 | Sentinel-2B L2A | `S2B_MSIL2A_20261026T015359_N0513_R117_T52NCG_20261026T043733.SAFE` | `2026-10-26 01:57:09` | 11,36% / 30,1% | B02, B03, B04, B08, B11, B12, SCL |
+| 4. Kondisi Akhir (Pasca-November) | Sentinel-2B L2A | `S2B_MSIL2A_20261125T015619_N0513_R117_T52NCG_20261125T043925.SAFE` | `2026-11-25 01:57:11` | 24,29% / 33,37% | B02, B03, B04, B08, B11, B12, SCL |
+
+Seluruh scene berbagi resolusi spasial dan sistem koordinat yang sama: $1517 \times 1750$ piksel pada 10 m/piksel, proyeksi `EPSG:32652` (WGS 84 UTM Zone 52N).
 
 ## Ringkasan Metodologi dan Hasil Utama
 
@@ -92,3 +98,29 @@ Wilayah kajian (*Area of Interest*, AOI) berpusat di kawah Gunung Ibu pada koord
 * Otsu, N. (1979) 'A Threshold Selection Method from Gray-Level Histograms', *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), hlm. 62–66, doi: 10.1109/TSMC.1979.4310076.
 * Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) (2026) *Laporan Aktivitas Gunung Api Ibu, Halmahera Barat, Maluku Utara*. MAGMA Indonesia, Badan Geologi Kementerian ESDM.
 * Tucker, C.J. (1979) 'Red and Photographic Infrared Linear Combinations for Monitoring Vegetation', *Remote Sensing of Environment*, 8(2), hlm. 127–150, doi: 10.1016/0034-4257(79)90013-0.
+
+## Evaluasi Baseline 150 Titik & Ekstraksi Fitur Geometri
+
+### 1. Ekstraksi Fitur Geometri (Connected Components)
+Pelabelan komponen terhubung (*connected components*) dilakukan pada masker kerusakan vegetasi bersih kondisi akhir (**2026-11-25** relatif terhadap *baseline* **2026-04-26**) untuk mengekstrak atribut fisik dan geometri setiap bercak (*patch*):
+* **Total Kerusakan Persisten:** `306,02 ha` yang terbagi menjadi `207 bercak` terpisah pada area bebas awan bersama keempat tanggal (setelah operasi morfologi *opening/closing* radius 2 piksel dan penyaringan area `< 0,25 ha`).
+* **Bercak Utama:** Dua bercak terbesar menyumbang `67,69 ha` (sekitar 22% total kerusakan akhir), yaitu:
+  * **Bercak 1** (sekitar 3 km di timur kawah): Luas `44,12 ha` | Keliling `6.204,7 m` | Kekompakan `0,144` | Eksentrisitas `0,966` | Rerata ΔNDVI `0,3764`
+  * **Bercak 2** (dekat tepi timur laut AOI): Luas `23,57 ha` | Keliling `3.544,2 m` | Kekompakan `0,236` | Eksentrisitas `0,909` | Rerata ΔNDVI `0,3818`
+* **Interpretasi Bentuk:** Nilai kekompakan yang rendah (`0,144` dan `0,236`) disertai eksentrisitas tinggi (`0,966` dan `0,909`) menunjukkan kedua bercak memanjang dan tidak kompak. Bentuk saja tidak membuktikan penyebabnya.
+
+### 2. Validasi Kuantitatif (Baseline 150 Titik)
+Evaluasi masker segmentasi akhir (Otsu `0,2459` + pembersihan morfologi) dilakukan terhadap **150 titik acuan terstratifikasi** yang dilabeli otomatis dengan aturan ambang NDVI pada citra Sentinel-2 L2A (terdiri dari **75 titik kerusakan vegetasi kuat** dan **75 titik vegetasi stabil**). Survei lapangan langsung tidak dilakukan karena area puncak berada di dalam radius kawasan rawan bencana PVMBG.
+
+| Metrik Evaluasi | Segmentasi Otsu + Morfologi | Pembanding ML (Random Forest & SVM RBF) |
+| :--- | :---: | :---: |
+| **Confusion Matrix** | `TP=48, FP=0, TN=75, FN=27` | RF `[[75, 0], [0, 75]]`; SVM `[[74, 1], [0, 75]]` |
+| **Accuracy** | `82,00%` | RF `100,00%`; SVM `99,33%` |
+| **Precision** | `100,00%` | RF `100,00%`; SVM `98,68%` |
+| **Recall** | `64,00%` | `100,00%` |
+| **F1-Score** | `78,05%` | RF `100,00%`; SVM `99,34%` |
+| **IoU** | `64,00%` | — |
+
+### 3. Analisis Galat & Pembanding Machine Learning
+* **Analisis Segmentasi Otsu + Morfologi:** Evaluasi ini bersifat sirkular karena label acuan dibuat dari NDVI yang sama dengan yang dipakai segmentasi, sehingga *Precision* `100,00%` (`FP = 0`) tidak membuktikan efektivitas morfologi maupun ketepatan di lapangan. Sebanyak `27` titik *False Negative* (`FN`) lolos ambang ΔNDVI tetapi hilang pada tahap *opening*, *closing*, dan penyaringan luas minimum.
+* **Pembanding Machine Learning (Opsional):** Pengujian menggunakan *5-Fold Stratified Cross-Validation* pada 12 fitur reflektans (kanal `B02–B12` pra dan pasca-erupsi) menghasilkan *Accuracy* `100,00%` untuk **Random Forest** dan `99,33%` untuk **SVM RBF**. Angka ini juga hanya mengukur konsistensi terhadap aturan pelabelan.
